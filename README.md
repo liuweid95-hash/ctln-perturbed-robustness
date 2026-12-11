@@ -1,13 +1,15 @@
 # Perturbed CTLN: Global Robust Stability Radii & Quantization Bounds
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25090479.svg)](https://doi.org/10.5281/zenodo.25090479)
+
 Companion Lean 4 (`v4.33.1` + Mathlib `v4.33.1`) formalization, numerical corroboration scripts, benchmark data, and LaTeX manuscript for:
 
 > **Weida Liu**, *Global Robust Stability Radii and Quantization Bounds for Perturbed Combinatorial Threshold-Linear Networks* (v1.0, December 2026).
 
 - **Manuscript (LaTeX source)**: [`Paper4_Perturbed_CTLN_v1.0.tex`](Paper4_Perturbed_CTLN_v1.0.tex)
 - **Manuscript (compiled PDF)**: [`Paper4_Perturbed_CTLN_v1.0.pdf`](Paper4_Perturbed_CTLN_v1.0.pdf)
-- **GitHub Repository**: [`https://github.com/liuweid95-hash/ctln-perturbed-robustness`](https://github.com/liuweid95-hash/ctln-perturbed-robustness)
-- **Zenodo Archive / arXiv**: *DOI and arXiv links to be added upon release.*
+- **GitHub Repository**: [`https://github.com/liuweid95-hash/ctln-perturbed-robustness`](https://github.com/liuweid95-hash/ctln-perturbed-robustness) (Release [`v1.0.0`](https://github.com/liuweid95-hash/ctln-perturbed-robustness/releases/tag/v1.0.0))
+- **Zenodo Archive**: Version DOI (`v1.0.0`) [`10.5281/zenodo.25090479`](https://doi.org/10.5281/zenodo.25090479) | Concept DOI (all versions) [`10.5281/zenodo.25090478`](https://doi.org/10.5281/zenodo.25090478)
 
 ---
 
