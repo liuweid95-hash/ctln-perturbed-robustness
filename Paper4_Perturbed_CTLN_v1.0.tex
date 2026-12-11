@@ -1,0 +1,785 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\1}{\mathbf{1}}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\RePart}{Re}
+\DeclareMathOperator{\ImPart}{Im}
+\newcommand{\ub}{\_\hspace{0pt}}
+\newcommand{\lcode}[1]{{\small\texttt{#1}}}
+
+\title{Global Robust Stability Radii and Quantization Bounds for Perturbed Combinatorial Threshold-Linear Networks}
+\author{Weida Liu\thanks{Guangzhou, China. Email: \texttt{liuweid95@gmail.com}. Companion Lean~4.33.1 + Mathlib formalization (5 files, 3,345 lines, 0~\texttt{sorry}, 0~warnings, standard axioms only; Section~\ref{sec:lean4}) verified locally; public GitHub repository and Zenodo archive links to be added upon release.}}
+\date{December 2026 (v1.0)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Combinatorial threshold-linear networks (CTLNs) are piecewise-linear recurrent neural networks whose synaptic weight matrices $W(G,\varepsilon,\delta)$ take exactly two off-diagonal values determined by a directed graph $G$. Existing structural theorems---including the persistence of target-free cliques as stable memory attractors, sufficient parameter thresholds ruling out spurious non-clique attractors, and the existence of central pattern generator (CPG) limit cycles---assume exact uniform synaptic weights, leaving quantitative robustness under bounded weight perturbations $|\Delta W_{ij}| \le \eta$ ($\Delta W_{ii} = 0$) largely open beyond numerical simulation and qualitative continuity.
+
+In this paper, we establish explicit, closed-form \emph{robust stability radii} and hardware quantization bit-width bounds for perturbed CTLNs $\widetilde{W} = W(G,\varepsilon,\delta) + \Delta W$:
+\begin{enumerate}
+\item \textbf{Exact local target-free clique radius (Theorem~\ref{thm:local_clique}):} For any target-free clique $\sigma$ of size $k \ge 2$ with off-clique non-edge margin $r := \min_{i \notin \sigma} |\{j \in \sigma : j \not\to i\}| \ge 1$, we derive the exact necessary and sufficient robustness radius $\eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma) = \min\bigl(\eta_{\mathrm{pos}}(k), \eta_{\mathrm{off}}(k,r)\bigr)$, where $\eta_{\mathrm{pos}}(k) = \frac{\varepsilon}{2k-3}$ governs on-neuron support collapse and $\eta_{\mathrm{off}}(k,r)$ is an explicit quadratic root (for $1 \le r \le k-1$) or $\frac{k\delta+(k-1)\varepsilon}{2k-1}$ (for $r=k$) governing cross-coupled off-neuron invasion. For all $k \ge 3$, support collapse strictly precedes Hurwitz eigenvalue loss ($\eta_{\mathrm{Hurw}} = \frac{\varepsilon}{k-1}$), yielding a sharp two-phase local failure diagram.
+\item \textbf{Global perturbed target-free clique bounds (Theorems~\ref{thm:global_2a} and~\ref{thm:global_2b}):} We identify an \emph{almost-clique spurious-memory paradox} showing that single-non-edge subgraphs $K_d \setminus \{0\to 1\}$ can generate spurious stable attractors under tiny perturbations when $q$ is near $d$. Through an exact nonnegative shift decomposition and Geneson's second symmetric principal-minor functional $c_2(\widetilde{K})$, we prove a linear $O(n)$ global exclusion bound for non-isolated supports (reducing verbatim to Geneson's $q \ge n - 2 - \frac{n-3}{2}\varepsilon$ bound at $\eta = 0$) and an unconditional all-subset exclusion bound tightening the Curto--Geneson--Morrison quadratic ceiling by a factor of $2$ even at $\eta > 0$.
+\item \textbf{Dimension-free CPG robustness and optimal design law (Theorem~\ref{thm:cpg}):} For every directed $k$-cycle $C_k$ ($k \ge 3$) and arbitrary non-uniform perturbation with $\|\Delta W\|_{\max} < \eta_{\mathrm{CPG}}(\varepsilon,\delta) := \min\bigl(\varepsilon, \frac{\delta-\varepsilon}{2}, 1-\varepsilon\bigr)$, no subset among all $2^k - 1$ nonempty subsets supports a stable fixed point. The bound is independent of $k$, exact at $C_3$ (where uniform $+\eta$ triggers Hopf fixed-point lockup at $\eta = \frac{\delta-\varepsilon}{2}$), generalizes directly to digraphs of bounded in-degree $\Delta_{\mathrm{in}}$, and yields an \emph{optimal CPG design law}: setting $\delta = 3\varepsilon$ (instead of the literature default $\delta = 2\varepsilon$) doubles noise tolerance and saves $1$~bit of synaptic weight precision.
+\end{enumerate}
+Finally, we translate these radii into explicit uniform $b$-bit quantization bounds, exposing a fundamental $(q,\eta)$ trade-off with a finite optimal operating point $q_{\mathrm{opt}}(n,k)$ (benchmarked on quadruped gait CPGs under low-bit quantization and analog RRAM variability), and machine-check all core algebraic, spectral, and exactness theorems in a self-contained 3,345-line Lean 4.33.1 + Mathlib formalization with zero \texttt{sorry} and standard axioms only.
+\end{abstract}
+
+\section{Introduction}
+
+Combinatorial threshold-linear networks (CTLNs) \cite{CurtoGenesonsurvey,CurtoGenesonMorrison2024,MorrisonDegeratuItskovCurto2024,ParmeleeAlvarezCurtoMorrison2022} are continuous-time recurrent neural networks governed by the piecewise-linear ODE
+\begin{equation}\label{eq:ctln}
+\frac{dx_i}{dt} = -x_i + \left[\sum_{j=1}^n W_{ij} x_j + \theta\right]_+, \qquad i = 1,\dots,n,
+\end{equation}
+where $[y]_+ := \max(y,0)$, $\theta > 0$ is a uniform external drive (normalized to $\theta = 1$ by rescaling $x$), and the synaptic matrix $W = W(G,\varepsilon,\delta) \in \R^{n\times n}$ is encoded by a loopless directed graph $G = ([n], E)$ via
+\[
+W_{ij} = \begin{cases}
+0, & i = j,\\
+-1 + \varepsilon, & j \to i \text{ in } G \ (i \neq j),\\
+-1 - \delta, & j \not\to i \text{ in } G \ (i \neq j).
+\end{cases}
+\]
+Legal CTLN parameters satisfy $\varepsilon \in (0,1)$, $\delta > 0$, and $\varepsilon < \delta/(\delta+1)$, equivalently
+\begin{equation}\label{eq:q_def}
+q := \frac{\delta(1-\varepsilon)}{\varepsilon} > 1.
+\end{equation}
+Letting $N \in \{0,1\}^{n\times n}$ denote the \emph{non-edge matrix} of $G$ ($N_{ii}=0$, $N_{ij}=1$ iff $j \not\to i$ and $i \neq j$) and $J_n := \1_n \1_n^T$, the linear-region matrix $A := I_n - W$ decomposes as
+\begin{equation}\label{eq:A_decomp}
+A = I_n - W(G,\varepsilon,\delta) = \varepsilon I_n + (1-\varepsilon) J_n + (\delta+\varepsilon) N.
+\end{equation}
+A nonempty subset $\sigma \subseteq [n]$ supports a linearly stable fixed point $x^* \in \R^n_{\ge 0}$ with $\operatorname{supp}(x^*) = \sigma$ if and only if three conditions hold simultaneously:
+\begin{enumerate}
+\item[(i)] \textbf{On-neuron positivity:} the restricted linear system $A_\sigma x^*_\sigma = \1_\sigma$ has a strictly positive solution $x^*_\sigma \in \R^{|\sigma|}_{>0}$;
+\item[(ii)] \textbf{Off-neuron negativity:} every inactive neuron $i \notin \sigma$ receives strictly negative net input, $h_i := 1 + \sum_{j \in \sigma} W_{ij} x^*_j < 0$;
+\item[(iii)] \textbf{Hurwitz stability:} every eigenvalue $\lambda$ of $A_\sigma$ satisfies $\RePart(\lambda) > 0$ (i.e., $A_\sigma$ is \emph{positive-stable}, so the Jacobian $-A_\sigma$ is Hurwitz).
+\end{enumerate}
+
+A central theme of CTLN theory is the correspondence between graph structure and emergent attractors. Every \emph{target-free clique} $\sigma$ (a clique of $G$ such that every $i \notin \sigma$ has at least one non-edge $j \not\to i$ from $j \in \sigma$) supports a linearly stable fixed point at all legal $(\varepsilon,\delta)$ \cite{CurtoGenesonMorrison2024}. Conversely, the question of when \emph{only} target-free cliques can be stable---originally the target-free clique conjecture---has seen rapid progress: Curto, Geneson, and Morrison \cite{CurtoGenesonMorrison2024} proved a quadratic sufficient threshold $q > n^2 - n - 1$; Geneson \cite{Geneson2026} constructed a $6$-neuron counterexample ($q^*(6) \ge 29/25$) and tightened the sufficient threshold to linear $q \ge n - 2 - \frac{n-3}{2}\varepsilon$; and subsequent work established unboundedness $\lim_{n\to\infty} q^*(n) = +\infty$ \cite{Liu2026v13}, logarithmic growth $\Omega(\log n)$ \cite{He2026}, and super-logarithmic growth $q^*(n) = \Omega((\log n)^2)$ \cite{Liu2026paper3}. In parallel, CTLN architectures have been engineered as neuromorphic central pattern generators (CPGs) and counters \cite{AlvarezMorrisonCurto2026}, where cycles $C_k$ and low-in-degree motifs generate rhythmic oscillations by ensuring that \emph{no} subset supports a stable fixed point.
+
+\subsection{The Perturbed CTLN Model and Motivation}
+
+Physical neuromorphic substrates (analog crossbar arrays, memristive synapses, and low-bit quantized digital accelerators) cannot realize exact two-valued weights $-1+\varepsilon$ and $-1-\delta$. Prior work has addressed weight heterogeneity only via qualitative continuity ($\exists \eta > 0$ preserving a non-minimal fixed point \cite{Geneson2025}) or numerical Monte Carlo trials (e.g., $20\%$ random weight noise in quadruped gait CPGs \cite{AlvarezMorrisonCurto2026}). No explicit, closed-form \emph{robust stability radius} has been established either locally for memory cliques or globally across all $2^n - 1$ subsets.
+
+\begin{definition}[Perturbed CTLN with Bounded No-Autapse Error]\label{def:perturbed_ctln}
+Given a graph $G = ([n],E)$, legal parameters $(\varepsilon,\delta)$, and a perturbation radius $\eta \ge 0$, a \emph{perturbed CTLN weight matrix} is any matrix $\widetilde{W} = W(G,\varepsilon,\delta) + \Delta W \in \R^{n\times n}$ satisfying
+\begin{equation}\label{eq:perturb_model}
+\Delta W_{ii} = 0 \quad (\forall i \in [n]),
+\qquad
+\|\Delta W\|_{\max} := \max_{i \neq j} |\Delta W_{ij}| \le \eta.
+\end{equation}
+We write $\widetilde{A} := I_n - \widetilde{W} = A - \Delta W$, and for any nonempty $\sigma \subseteq [n]$, $\widetilde{A}_\sigma := (\widetilde{A}_{ij})_{i,j \in \sigma}$.
+\end{definition}
+
+The no-autapse condition $\Delta W_{ii} = 0$ reflects the biological and hardware separation between synaptic coupling $W_{ij}$ ($i \neq j$) and intrinsic leak $-x_i$. Under uniform $b$-bit fixed-point quantization of synaptic weights across the range $[-(1+\delta), 0]$, the worst-case rounding error satisfies \eqref{eq:perturb_model} with
+\begin{equation}\label{eq:quant_eta}
+\eta(b, \delta) = \frac{1+\delta}{2^{b+1}}.
+\end{equation}
+
+\subsection{Summary of Main Results}
+
+This paper develops a unified quantitative perturbation theory for \eqref{eq:perturb_model} across three regimes:
+\begin{itemize}
+\item \textbf{Local memory persistence (Section~\ref{sec:local}):} Theorem~\ref{thm:local_clique} gives the exact necessary and sufficient perturbation radius $\eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma)$ for any target-free clique $\sigma$ of size $k \ge 2$ and margin $r \ge 1$. Remarkably, for $1 \le r \le k-1$, intra-clique and off-clique perturbations interact via \emph{cross-coupled non-neighbor suppression}, tightening the off-neuron invasion threshold to an exact quadratic root strictly below $\eta_{\mathrm{pos}}(k) = \frac{\varepsilon}{2k-3}$ when $r=1$.
+\item \textbf{Global spurious-memory exclusion (Section~\ref{sec:global}):} After exhibiting the \emph{almost-clique spurious-memory paradox} on $K_d \setminus \{0\to 1\}$ (Proposition~\ref{prop:almost_clique}), we introduce an exact nonnegative shift decomposition (Lemma~\ref{lem:shift}) and perturbed zero-row exclusion (Lemma~\ref{lem:zero_row}) to lift Geneson's $c_2$-method to perturbed matrices, proving a linear $O(n)$ bound for non-isolated supports (Theorem~\ref{thm:global_2a}) and an unconditional all-subset bound (Theorem~\ref{thm:global_2b}).
+\item \textbf{Dimension-free CPG robustness (Section~\ref{sec:cpg}):} Theorem~\ref{thm:cpg} proves that every directed $k$-cycle $C_k$ ($k \ge 3$) excludes all $2^k - 1$ subsets as stable fixed points whenever $\eta < \min(\varepsilon, \frac{\delta-\varepsilon}{2}, 1-\varepsilon)$, completely independent of $k$. The bound is sharp at $C_3$, extends to arbitrary digraphs of bounded in-degree $\Delta_{\mathrm{in}}$ (Corollary~\ref{cor:indeg}), and immediately implies the optimal parameter law $\delta = 3\varepsilon$ (Corollary~\ref{cor:optimal_cpg}).
+\item \textbf{Hardware quantization and $(q,\eta)$ trade-off (Section~\ref{sec:quantization}):} Combining Theorems~\ref{thm:local_clique}--\ref{thm:cpg} with \eqref{eq:quant_eta} yields explicit minimum bit-widths $b^*(k,q)$ and reveals a fundamental engineering trade-off: raising $q$ suppresses spurious non-clique attractors while shrinking $\varepsilon$ and destabilizing stored cliques, creating a finite optimal operating point $q_{\mathrm{opt}}(n,k)$.
+\end{itemize}
+
+\section{Exact Local Target-Free Clique Robustness Radius}\label{sec:local}
+
+Let $\sigma \subseteq [n]$ be a target-free clique of $G$ of size $k := |\sigma| \ge 2$. For each off-clique neuron $i \notin \sigma$, define its \emph{non-edge margin} from $\sigma$ by
+\[
+r_i := |\{j \in \sigma : j \not\to i\}| \ge 1, \qquad r := \min_{i \notin \sigma} r_i \ge 1.
+\]
+(If $\sigma = [n]$, there are no off-neurons and only on-neuron positivity and Hurwitz stability apply.)
+
+\begin{theorem}[Exact Local Target-Free Clique Robustness Radius]\label{thm:local_clique}
+Let $\sigma$ be a target-free clique of size $k \ge 2$ in $G$ at legal parameters $(\varepsilon,\delta)$ with off-clique margin $r = \min_{i \notin \sigma} r_i \ge 1$. Define:
+\begin{align}
+\eta_{\mathrm{Hurw}}(k) &:= \frac{\varepsilon}{k-1}, \label{eq:eta_hurw}\\
+\eta_{\mathrm{pos}}(k) &:= \frac{\varepsilon}{2k-3}, \label{eq:eta_pos}\\
+\eta_{\mathrm{off}}(k, r) &:= \begin{cases}
+\dfrac{k\delta + (k-1)\varepsilon}{2k-1}, & r = k,\\[10pt]
+\dfrac{-B_{k,r} + \sqrt{B_{k,r}^2 + 4(2r-1)\varepsilon\bigl(r\delta + (r-1)\varepsilon\bigr)}}{2(2r-1)}, & 1 \le r \le k-1,
+\end{cases} \label{eq:eta_off}
+\end{align}
+where $B_{k,r} := 2r\varepsilon + r(\delta+\varepsilon)(2k - 2r - 1)$, so that for $1 \le r \le k-1$, $\eta_{\mathrm{off}}(k,r)$ is the unique positive root of
+\begin{equation}\label{eq:eta_off_quad}
+(\varepsilon + \eta)\bigl(\varepsilon + (2r-1)\eta\bigr) = r(\delta+\varepsilon)\bigl(\varepsilon - (2k - 2r - 1)\eta\bigr).
+\end{equation}
+Then:
+\begin{enumerate}
+\item[(a)] \textbf{Sufficiency:} For every perturbation $\Delta W$ with $\Delta W_{ii}=0$ and $\|\Delta W\|_{\max} < \eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma) := \min\bigl(\eta_{\mathrm{pos}}(k),\, \eta_{\mathrm{off}}(k,r)\bigr)$, the subset $\sigma$ supports a unique, strictly positive, linearly stable fixed point $x^*$ of the perturbed CTLN $\widetilde{W} = W + \Delta W$.
+\item[(b)] \textbf{Necessity (Exactness):} At $\eta = \eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma)$, there exists an explicit adversarial perturbation $\Delta W$ with $\Delta W_{ii}=0$ and $\|\Delta W\|_{\max} = \eta$ for which $\sigma$ fails to support a linearly stable fixed point (either $x^*_a = 0$ for some $a \in \sigma$ when $\eta_{\mathrm{pos}}(k) \le \eta_{\mathrm{off}}(k,r)$, or $h_i = 0$ for a margin-minimizing off-neuron $i \notin \sigma$ when $\eta_{\mathrm{off}}(k,r) \le \eta_{\mathrm{pos}}(k)$).
+\item[(c)] \textbf{Two-Phase Hierarchy:} For every $k \ge 3$, $\eta_{\mathrm{pos}}(k) < \eta_{\mathrm{Hurw}}(k)$ strictly, so Hurwitz eigenvalue loss never precedes on-neuron support collapse. Moreover, whenever $r = 1$, $\eta_{\mathrm{off}}(k,1) < \eta_{\mathrm{pos}}(k)$ strictly for all $k \ge 2$ (cross-coupled off-neuron invasion binds first), whereas for $r = k$, $\eta_{\mathrm{pos}}(k) < \eta_{\mathrm{off}}(k,k)$ strictly for all $k \ge 2$ (on-neuron support collapse binds first).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Note first that for all $k \ge 2$, $2k-3 \ge k-1$, so $\eta_{\mathrm{pos}}(k) \le \eta_{\mathrm{Hurw}}(k)$ (with strict inequality for $k \ge 3$). Hence any $\eta < \eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma)$ automatically satisfies $\eta < \eta_{\mathrm{Hurw}}(k)$. We verify the three stability conditions in turn.
+
+\medskip\noindent\textbf{Step 1: Hurwitz stability ($\eta < \frac{\varepsilon}{k-1}$).}
+Since $\sigma$ is a clique, $\widetilde{A}_\sigma = \varepsilon I_k + (1-\varepsilon)J_k - \Delta W_\sigma$. Its symmetric part is
+\[
+H := \frac{1}{2}\bigl(\widetilde{A}_\sigma + \widetilde{A}_\sigma^T\bigr) = \varepsilon I_k + (1-\varepsilon)J_k - E_{\mathrm{sym}},
+\qquad
+E_{\mathrm{sym}} := \frac{1}{2}\bigl(\Delta W_\sigma + \Delta W_\sigma^T\bigr).
+\]
+Because $\varepsilon \in (0,1)$, $(1-\varepsilon)J_k \succeq 0$. Moreover, $E_{\mathrm{sym}}$ is symmetric with zero diagonal and $|(E_{\mathrm{sym}})_{ab}| \le \eta$ for all $a \neq b$. By Gershgorin's circle theorem, every eigenvalue of $E_{\mathrm{sym}}$ has magnitude at most $(k-1)\eta$. Thus, for any unit vector $v \in \C^k$,
+\[
+\RePart(v^* \widetilde{A}_\sigma v) = v^* H v \ge \varepsilon - (k-1)\eta > 0.
+\]
+Hence every eigenvalue $\lambda$ of $\widetilde{A}_\sigma$ satisfies $\RePart(\lambda) \ge \varepsilon - (k-1)\eta > 0$, so $\widetilde{A}_\sigma$ is positive-stable and nonsingular. (Notice also that for even $k \ge 2$, taking $v \in \{\pm 1\}^k \cap \1^\perp$ and $\Delta W_{ab} = \eta v_a v_b$ for $a \neq b$ yields $\widetilde{A}_\sigma v = (\varepsilon - (k-1)\eta)v$, showing $\eta_{\mathrm{Hurw}}(k)$ is exact for even $k$.)
+
+\medskip\noindent\textbf{Step 2: On-neuron positivity ($\eta < \frac{\varepsilon}{2k-3}$).}
+Consider the linear homotopy $\Delta W(t) := t\,\Delta W$ for $t \in [0,1]$, with $\widetilde{A}_\sigma(t) := \varepsilon I_k + (1-\varepsilon)J_k - t\,\Delta W_\sigma$. By Step~1, $\widetilde{A}_\sigma(t)$ is nonsingular for all $t \in [0,1]$, so $x^*(t) := \widetilde{A}_\sigma(t)^{-1}\1_k$ varies continuously on $[0,1]$. At $t=0$, $x^*_a(0) = \frac{1}{k-(k-1)\varepsilon} > 0$ for all $a \in \sigma$.
+
+Suppose for contradiction that $x^*(1)$ is not strictly positive. Let $t_0 \in (0,1]$ be the smallest parameter at which $\min_{a \in \sigma} x^*_a(t_0) = 0$, and write $x := x^*(t_0) \in \R^k_{\ge 0}$. Since $H(t_0) \succ 0$ and $x \neq 0$, we have $S := \sum_{j \in \sigma} x_j = \1_k^T x = x^T \widetilde{A}_\sigma(t_0) x = x^T H(t_0) x > 0$. Pick $a, b \in \sigma$ such that $x_a = 0$ and $x_b = M := \max_{j \in \sigma} x_j > 0$. Evaluating rows $a$ and $b$ of $\widetilde{A}_\sigma(t_0) x = \1_k$ and using $|\Delta W_{ij}(t_0)| \le t_0 \eta \le \eta$ together with $x_j \ge 0$:
+\begin{align*}
+1 &= \sum_{j \neq a} \bigl(1 - \varepsilon - \Delta W_{aj}(t_0)\bigr) x_j \le (1 - \varepsilon + \eta) S,\\
+1 &= M + \sum_{j \neq b} \bigl(1 - \varepsilon - \Delta W_{bj}(t_0)\bigr) x_j \ge M + (1 - \varepsilon - \eta)(S - M) = (\varepsilon + \eta)M + (1 - \varepsilon - \eta)S.
+\end{align*}
+Subtracting the second inequality from the first yields $(\varepsilon + \eta)M \le 2\eta S$. Because $x_a = 0$ and $x_j \le M$ for the remaining $k-1$ indices $j \neq a$, we have $S \le (k-1)M$. Dividing by $M > 0$ gives
+\[
+\varepsilon + \eta \le 2(k-1)\eta \implies \eta \ge \frac{\varepsilon}{2k-3},
+\]
+contradicting $\eta < \eta_{\mathrm{pos}}(k)$. Thus $x^*(1) \in \R^k_{>0}$.
+
+Conversely, at $\eta = \frac{\varepsilon}{2k-3}$, setting $\Delta W_{aj} = -\eta$ for a fixed $a \in \sigma$ ($j \neq a$) and $\Delta W_{bj} = +\eta$ for all $b \in \sigma \setminus \{a\}$ ($j \neq b$) makes every inequality above tight and yields the exact solution $x^*_a = 0$, $x^*_b = \frac{1}{(k-1)(1-\varepsilon+\eta)}$ for $b \neq a$.
+
+\medskip\noindent\textbf{Step 3: Off-neuron negativity ($\eta < \eta_{\mathrm{off}}(k,r)$).}
+Fix any off-neuron $i \notin \sigma$ with non-neighbor set $R_i := \{j \in \sigma : j \not\to i\}$ of size $r_i \ge r \ge 1$. Let $x^* \in \R^k_{>0}$ be the solution from Step~2, and write $S := \sum_{j \in \sigma} x^*_j$, $S_R := \sum_{j \in R_i} x^*_j$, and $S_E := S - S_R$. Since $\widetilde{W}_{ij} \le -1-\delta+\eta$ for $j \in R_i$ and $\widetilde{W}_{ij} \le -1+\varepsilon+\eta$ for $j \in \sigma \setminus R_i$,
+\begin{equation}\label{eq:hi_upper}
+h_i = 1 + \sum_{j \in \sigma} \widetilde{W}_{ij} x^*_j \le 1 - (1-\varepsilon-\eta)S - (\delta+\varepsilon)S_R.
+\end{equation}
+
+\emph{Case 1: $r_i = k$ ($S_R = S$).} For every $m \in \sigma$, row $m$ of $\widetilde{A}_\sigma x^* = \1_k$ gives
+\[
+1 = x^*_m + \sum_{j \neq m} (1-\varepsilon-\Delta W_{mj})x^*_j \le (\varepsilon-\eta)x^*_m + (1-\varepsilon+\eta)S.
+\]
+Summing over all $m \in \sigma$ gives $k \le \bigl(k - (k-1)(\varepsilon-\eta)\bigr)S$. Since $\eta < \eta_{\mathrm{pos}}(k) \le \varepsilon < 1$, the denominator is positive and $S \ge \frac{k}{k-(k-1)(\varepsilon-\eta)}$. Substituting into \eqref{eq:hi_upper} yields
+\[
+h_i \le 1 - (1+\delta-\eta)S \le \frac{(2k-1)\eta - k\delta - (k-1)\varepsilon}{k - (k-1)(\varepsilon-\eta)} < 0
+\]
+whenever $\eta < \frac{k\delta+(k-1)\varepsilon}{2k-1} = \eta_{\mathrm{off}}(k,k)$. Tightness at $\eta = \eta_{\mathrm{off}}(k,k)$ is achieved by $\Delta W_{mj} = -\eta$ for all $m, j \in \sigma$ ($m \neq j$) and $\Delta W_{ij} = +\eta$ for all $j \in \sigma$.
+
+\emph{Case 2: $1 \le r_i \le k-1$.} Define the block means $\bar{u} := S_R / r_i > 0$ and $\bar{v} := S_E / (k-r_i) > 0$, so $S = r_i\bar{u} + (k-r_i)\bar{v}$. Summing the upper row bound $1 \le (\varepsilon-\eta)x^*_m + (1-\varepsilon+\eta)S$ over $m \in R_i$ and dividing by $r_i$, and summing the lower row bound $1 \ge (\varepsilon+\eta)x^*_m + (1-\varepsilon-\eta)S$ over $m \in \sigma \setminus R_i$ and dividing by $k-r_i$, we obtain
+\begin{equation}\label{eq:two_block}
+(\varepsilon+\eta)\bar{v} + (1-\varepsilon-\eta)S \le 1 \le (\varepsilon-\eta)\bar{u} + (1-\varepsilon+\eta)S.
+\end{equation}
+Subtracting the left-hand side from the right-hand side of \eqref{eq:two_block} and expanding $S = r_i\bar{u} + (k-r_i)\bar{v}$ gives
+\begin{equation}\label{eq:uv_ratio}
+\bigl(\varepsilon - (2k - 2r_i - 1)\eta\bigr)\bar{v} \le \bigl(\varepsilon + (2r_i - 1)\eta\bigr)\bar{u}.
+\end{equation}
+Because $r_i \ge 1$ and $\eta < \eta_{\mathrm{pos}}(k) = \frac{\varepsilon}{2k-3} \le \frac{\varepsilon}{2k-2r_i-1}$, the coefficient of $\bar{v}$ in \eqref{eq:uv_ratio} is strictly positive. Meanwhile, the right-hand inequality of \eqref{eq:two_block} gives $1 - (1-\varepsilon-\eta)S \le (\varepsilon-\eta)\bar{u} + 2\eta S = (\varepsilon + (2r_i-1)\eta)\bar{u} + 2(k-r_i)\eta\bar{v}$. Substituting this and \eqref{eq:uv_ratio} into \eqref{eq:hi_upper} yields
+\begin{align*}
+h_i &\le \bigl(\varepsilon + (2r_i-1)\eta - r_i(\delta+\varepsilon)\bigr)\bar{u} + 2(k-r_i)\eta\,\frac{\varepsilon + (2r_i-1)\eta}{\varepsilon - (2k-2r_i-1)\eta}\,\bar{u}\\
+&= \frac{\bar{u}}{\varepsilon - (2k-2r_i-1)\eta}\Bigl[(\varepsilon+\eta)\bigl(\varepsilon + (2r_i-1)\eta\bigr) - r_i(\delta+\varepsilon)\bigl(\varepsilon - (2k-2r_i-1)\eta\bigr)\Bigr].
+\end{align*}
+The bracketed quadratic in $\eta$ is strictly negative at $\eta = 0$ (where it equals $-\varepsilon(r_i\delta + (r_i-1)\varepsilon) < 0$), strictly increasing on $\eta \ge 0$, and strictly positive at $\eta = \frac{\varepsilon}{2k-2r_i-1}$. Hence it is strictly negative on $[0, \eta_{\mathrm{off}}(k,r_i))$. Since the right-hand side of \eqref{eq:eta_off_quad} increases with $r_i$ while the left-hand side grows linearly at a smaller rate relative to $\delta+\varepsilon$, $\eta_{\mathrm{off}}(k,r_i)$ is non-decreasing in $r_i \in \{1,\dots,k\}$, so $\eta < \eta_{\mathrm{off}}(k,r)$ guarantees $h_i < 0$ for every $i \notin \sigma$.
+
+Tightness at $\eta = \eta_{\mathrm{off}}(k,r)$ for a margin-minimizing off-neuron $i$ ($r_i = r$) is achieved by the two-block adversarial perturbation $\Delta W_{mj} = -\eta$ for $m \in R_i$ ($j \neq m$), $\Delta W_{mj} = +\eta$ for $m \in \sigma \setminus R_i$ ($j \neq m$), and $\Delta W_{ij} = +\eta$ for all $j \in \sigma$, which makes both inequalities in \eqref{eq:two_block} and \eqref{eq:hi_upper} equalities and sets $h_i = 0$ identically.
+
+Finally, for part~(c), at $r=1$ we have $2k-2r-1 = 2k-3$, so at $\eta = \eta_{\mathrm{pos}}(k) = \frac{\varepsilon}{2k-3}$ the right-hand side of \eqref{eq:eta_off_quad} vanishes while the left-hand side is $(\varepsilon+\eta)^2 > 0$; thus $\eta_{\mathrm{off}}(k,1) < \eta_{\mathrm{pos}}(k)$ strictly. Conversely, at $r=k$, legal parameters satisfy $\delta > \varepsilon/(1-\varepsilon) > \varepsilon$, whence $\frac{k\delta+(k-1)\varepsilon}{2k-1} > \varepsilon \ge \frac{\varepsilon}{2k-3} = \eta_{\mathrm{pos}}(k)$ for all $k \ge 2$.
+\end{proof}
+
+\begin{table}[t]
+\centering
+\caption{Exact local robustness radii (Theorem~\ref{thm:local_clique}) and minimum uniform quantization bit-widths $b^* = \log_2\bigl((1+\delta)/(2\eta_{\mathrm{loc}}^{\mathrm{exact}})\bigr)$ at standard CTLN parameters $(\varepsilon=0.25,\delta=0.50)$, verified to machine precision ($< 10^{-15}$) against the explicit extremal matrices.}
+\label{tab:thm1}
+\small
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$k$ & $\eta_{\mathrm{Hurw}}$ & $\eta_{\mathrm{pos}}$ & $\eta_{\mathrm{off}}(k,1)$ & $\eta_{\mathrm{off}}(k,k)$ & $\eta_{\mathrm{loc}}^{\mathrm{exact}}\,(r{=}1)$ & $b^*\,(r{=}1)$ & $b^*\,(r{=}k)$ \\
+\midrule
+2 & 0.250000 & 0.250000 & 0.093070 & 0.416667 & 0.093070 & 3.01 & 1.58 \\
+3 & 0.125000 & 0.083333 & 0.044727 & 0.400000 & 0.044727 & 4.07 & 3.17 \\
+4 & 0.083333 & 0.050000 & 0.029211 & 0.392857 & 0.029211 & 4.68 & 3.91 \\
+5 & 0.062500 & 0.035714 & 0.021658 & 0.388889 & 0.021658 & 5.11 & 4.39 \\
+6 & 0.050000 & 0.027778 & 0.017201 & 0.386364 & 0.017201 & 5.45 & 4.75 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    name=leftplot,
+    width=0.47\textwidth,
+    height=5.6cm,
+    title={\small (a) Local Failure Boundaries ($\varepsilon=0.25,\delta=0.50$)},
+    xlabel={\small Clique size $k$},
+    ylabel={\small Perturbation radius $\eta$},
+    xmin=2, xmax=10, ymin=0, ymax=0.27,
+    grid=major, grid style={gray!20},
+    legend pos=north east,
+    legend style={font=\scriptsize, fill opacity=0.9},
+    tick label style={font=\scriptsize},
+]
+\addplot[name path=off, red!80!black, thick, mark=*, mark size=1.4pt] table[x=k, y=eta_off_r1] {data/fig1_clique.dat};
+\addlegendentry{$\eta_{\mathrm{off}}(k,r{=}1)$}
+\addplot[blue!80!black, thick, dashed, mark=square*, mark size=1.3pt] table[x=k, y=eta_pos] {data/fig1_clique.dat};
+\addlegendentry{$\eta_{\mathrm{pos}} = \varepsilon/(2k{-}3)$}
+\addplot[green!55!black, thick, dotted, mark=triangle*, mark size=1.5pt] table[x=k, y=eta_hurw] {data/fig1_clique.dat};
+\addlegendentry{$\eta_{\mathrm{Hurw}} = \varepsilon/(k{-}1)$}
+\path[name path=axis] (axis cs:2,0) -- (axis cs:10,0);
+\addplot[blue!15, fill opacity=0.6] fill between[of=off and axis];
+\end{axis}
+
+\begin{axis}[
+    at={(leftplot.east)}, anchor=west, xshift=1.35cm,
+    width=0.47\textwidth,
+    height=5.6cm,
+    title={\small (b) Min. Bit-Width $b^*(k,q)$ ($r{=}1,\delta{=}0.50$)},
+    xlabel={\small Clique size $k$},
+    ylabel={\small Required bits $b^*$},
+    xmin=2, xmax=16, ymin=2.5, ymax=10.5,
+    grid=major, grid style={gray!20},
+    legend pos=north west,
+    legend style={font=\scriptsize, fill opacity=0.9},
+    tick label style={font=\scriptsize},
+]
+\addplot[green!55!black, thick] table[x=k, y=b_q15] {data/fig1_clique.dat};
+\addlegendentry{$q=1.5$}
+\addplot[blue!80!black, thick, dashed] table[x=k, y=b_q3] {data/fig1_clique.dat};
+\addlegendentry{$q=3.0$}
+\addplot[orange!85!black, thick, dashdotted] table[x=k, y=b_q10] {data/fig1_clique.dat};
+\addlegendentry{$q=10$}
+\addplot[red!80!black, thick, dotted] table[x=k, y=b_q25] {data/fig1_clique.dat};
+\addlegendentry{$q=25$}
+\draw[gray, dashed] (axis cs:2,4) -- (axis cs:16,4) node[pos=0.92, above, font=\tiny] {INT4};
+\draw[gray, dashed] (axis cs:2,8) -- (axis cs:16,8) node[pos=0.92, above, font=\tiny] {INT8};
+\end{axis}
+\end{tikzpicture}
+\caption{Local robustness of a target-free clique of size $k$ (Theorem~\ref{thm:local_clique}). \textbf{(a)} For minimal margin $r=1$, cross-coupled off-neuron invasion $\eta_{\mathrm{off}}(k,1)$ strictly precedes on-neuron support collapse $\eta_{\mathrm{pos}}(k)$, which in turn precedes Hurwitz instability $\eta_{\mathrm{Hurw}}(k)$ for $k \ge 3$. \textbf{(b)} Corresponding minimum uniform quantization bit-widths $b^*(k,q)$ across four inhibition ratios $q$.}
+\label{fig:local_phases}
+\end{figure}
+
+\section{Global Perturbed Target-Free Clique Bounds}\label{sec:global}
+
+Local persistence of target-free cliques (Theorem~\ref{thm:local_clique}) is only half of the memory-network guarantee: a perturbation $\Delta W$ might also \emph{create} spurious stable fixed points on non-clique subsets $\sigma \subseteq [n]$. We first demonstrate that this phenomenon occurs surprisingly early on almost-cliques, and then prove explicit global exclusion bounds valid across all $2^n - 1$ subsets.
+
+\subsection{The Almost-Clique Spurious-Memory Paradox}
+
+\begin{proposition}[Almost-Clique Spurious-Memory Paradox]\label{prop:almost_clique}
+Let $G_d := K_d \setminus \{0 \to 1\}$ be the $d$-neuron directed graph missing a single directed edge ($d \ge 2$). At unperturbed legal parameters $(\varepsilon,\delta)$ with $q = \delta(1-\varepsilon)/\varepsilon$, the matrix $A_0 = I_d - W(G_d,\varepsilon,\delta)$ satisfies
+\begin{equation}\label{eq:almost_clique_det}
+\det(A_0) > 0 \iff d > \frac{q + 1 - 2\varepsilon}{1 - \varepsilon}.
+\end{equation}
+Even when $d$ is well below this unperturbed instability threshold, an additive perturbation with $\|\Delta W\|_{\max} = \eta$ can render $G_d$ linearly stable at rapidly shrinking $\eta$: for instance, at $\varepsilon = 0.05$, $\delta = 0.50$ ($q = 9.50$), the empirical minimum $\eta$ creating a spurious stable fixed point on $G_d$ drops from $\eta = \delta = 0.5000$ at $d=2$ to $\eta \approx 0.0505$ ($d=3$), $0.0195$ ($d=4$), and $0.0092$ ($d=5$).
+\end{proposition}
+
+\begin{proof}
+For $G_d$, $N = e_1 e_0^T$ has rank~$1$. By the matrix determinant lemma on $A_0 = \varepsilon I_d + (1-\varepsilon)J_d + (\delta+\varepsilon)e_1 e_0^T$, writing $M_0 := \varepsilon I_d + (1-\varepsilon)J_d$, we have $\det(M_0) = \varepsilon^{d-1}(\varepsilon + d(1-\varepsilon)) > 0$ and
+\[
+M_0^{-1} = \frac{1}{\varepsilon}\left(I_d - \frac{1-\varepsilon}{\varepsilon + d(1-\varepsilon)} J_d\right).
+\]
+Hence $(M_0^{-1})_{01} = -\frac{1-\varepsilon}{\varepsilon(\varepsilon + d(1-\varepsilon))}$, so
+\[
+\det(A_0) = \det(M_0)\bigl(1 + (\delta+\varepsilon)(M_0^{-1})_{01}\bigr)
+= \varepsilon^{d-1}\!\left(\varepsilon + d(1-\varepsilon) - \frac{(\delta+\varepsilon)(1-\varepsilon)}{\varepsilon}\right).
+\]
+Substituting $\frac{\delta(1-\varepsilon)}{\varepsilon} = q$ gives $\det(A_0) > 0 \iff d(1-\varepsilon) > q + 1 - 2\varepsilon$, proving \eqref{eq:almost_clique_det}.
+\end{proof}
+
+Proposition~\ref{prop:almost_clique} explains why any global exclusion theorem under perturbation must couple the perturbation radius $\eta$ directly into an \emph{effective} inhibition ratio.
+
+\subsection{Exact Nonnegative Shift Decomposition and Perturbed Zero-Row Exclusion}
+
+To extend Geneson's second symmetric principal-minor method \cite{Geneson2026} to perturbed matrices $\widetilde{A}_\sigma = I_d - \widetilde{W}_\sigma$ on any non-clique subset $\sigma$ of size $d := |\sigma| \ge 2$, we absorb the worst-case perturbation sign into the diagonal shift so that the residual matrix remains entrywise nonnegative.
+
+\begin{lemma}[Exact Nonnegative Shift Decomposition]\label{lem:shift}
+Let $\sigma \subseteq [n]$ have size $d \ge 2$ with induced non-edge matrix $N \in \{0,1\}^{d\times d}$ ($N \neq 0$). Suppose $\eta \in [0, 1-\varepsilon)$ and define the shifted parameters
+\[
+\widehat{\varepsilon} := \varepsilon + \eta \in (0,1), \qquad \widehat{t} := \frac{1 - \widehat{\varepsilon}}{\widehat{\varepsilon}} > 0.
+\]
+Then $\widetilde{A}_\sigma = I_d - \widetilde{W}_\sigma$ decomposes exactly as
+\begin{equation}\label{eq:shift_decomp}
+\widetilde{A}_\sigma = \widehat{\varepsilon} I_d + (1-\widehat{\varepsilon}) J_d + \widehat{E},
+\end{equation}
+where $\widehat{E} \in \R^{d\times d}_{\ge 0}$ is entrywise nonnegative with $\diag(\widehat{E}) = 0$,
+\[
+\widehat{E}_{ij} = \begin{cases}
+\eta - \Delta W_{ij} \in [0, 2\eta], & N_{ij} = 0 \ (i \neq j),\\
+\delta + \varepsilon + \eta - \Delta W_{ij} \in [\delta+\varepsilon,\, \delta+\varepsilon+2\eta], & N_{ij} = 1.
+\end{cases}
+\]
+Consequently, rescaling by $\widehat{\varepsilon}$ gives $\widetilde{A}_\sigma / \widehat{\varepsilon} = I_d + \widetilde{K}$ with $\widetilde{K} := \widehat{t} J_d + \frac{1}{\widehat{\varepsilon}} \widehat{E}$.
+\end{lemma}
+
+\begin{proof}
+Immediate by checking diagonal entries ($\widehat{\varepsilon} + (1-\widehat{\varepsilon}) + 0 = 1 = (\widetilde{A}_\sigma)_{ii}$) and off-diagonal entries: for $N_{ij}=0$, $(1-\widehat{\varepsilon}) + (\eta - \Delta W_{ij}) = 1 - \varepsilon - \Delta W_{ij}$; for $N_{ij}=1$, $(1-\widehat{\varepsilon}) + (\delta+\varepsilon+\eta - \Delta W_{ij}) = 1 + \delta - \Delta W_{ij}$. Entrywise nonnegativity follows from $|\Delta W_{ij}| \le \eta$.
+\end{proof}
+
+\begin{lemma}[Perturbed Zero-Row Exclusion]\label{lem:zero_row}
+Under the hypotheses of Lemma~\ref{lem:shift}, suppose $\widetilde{A}_\sigma x^* = \1_d$ admits a strictly positive solution $x^* \in \R^d_{>0}$ and
+\begin{equation}\label{eq:zrow_cond}
+\frac{2(d-1)\eta}{\varepsilon+\eta} \le 1 - \frac{\varepsilon+\eta}{\delta+\varepsilon}.
+\end{equation}
+Then every column $j \in \sigma$ of $N$ that is nonzero must correspond to a nonzero row $j$ of $N$ (in particular, $N$ has no sink non-edge vertex). Consequently, the number of directed non-edges $L := \1_d^T N \1_d$ satisfies $L \ge h$, where $h \ge 2$ is the number of non-isolated vertices of the non-edge digraph of $\sigma$.
+\end{lemma}
+
+\begin{proof}
+Suppose for contradiction that some vertex $j \in \sigma$ has a zero row in $N$ ($N_{j\ell} = 0$ for all $\ell$) and a nonzero column ($N_{ij} = 1$ for some $i \neq j$). Write $S := \sum_{\ell=1}^d x^*_\ell > 0$ and $M := \max_\ell x^*_\ell > 0$. From \eqref{eq:shift_decomp}:
+\begin{itemize}
+\item Row $j$ ($N_{j\ell}=0$, so $\widehat{E}_{j\ell} \le 2\eta$):
+  \[
+  1 = \widehat{\varepsilon} x^*_j + (1-\widehat{\varepsilon})S + \sum_{\ell \neq j} \widehat{E}_{j\ell} x^*_\ell
+  \le \widehat{\varepsilon} x^*_j + (1-\widehat{\varepsilon})S + 2\eta (S - x^*_j).
+  \]
+\item Row $i$ ($N_{ij}=1$, so $\widehat{E}_{ij} \ge \delta+\varepsilon$ and $\widehat{E}_{i\ell} \ge 0$):
+  \[
+  1 = \widehat{\varepsilon} x^*_i + (1-\widehat{\varepsilon})S + \sum_{\ell \neq i} \widehat{E}_{i\ell} x^*_\ell
+  > (1-\widehat{\varepsilon})S + (\delta+\varepsilon) x^*_j.
+  \]
+\end{itemize}
+Comparing row~$i$ and row~$j$ cancels $(1-\widehat{\varepsilon})S$ and yields
+\[
+(\delta+\varepsilon - \widehat{\varepsilon}) x^*_j < 2\eta(S - x^*_j) \le 2\eta(d-1)M,
+\]
+where we used $S - x^*_j = \sum_{\ell \neq j} x^*_\ell \le (d-1)M$. Next, choosing $b \in \sigma$ with $x^*_b = M$ and using $\widehat{E}_{b\ell} \ge 0$ gives $1 \ge \widehat{\varepsilon} M + (1-\widehat{\varepsilon})S$. Comparing this lower bound against row~$j$ cancels $(1-\widehat{\varepsilon})S$ and gives
+\[
+\widehat{\varepsilon} M \le \widehat{\varepsilon} x^*_j + 2\eta(S - x^*_j) \le \widehat{\varepsilon} x^*_j + 2\eta(d-1)M.
+\]
+By \eqref{eq:zrow_cond}, $2(d-1)\eta < \widehat{\varepsilon}$, so rearranging yields $M \le \frac{\widehat{\varepsilon}}{\widehat{\varepsilon}-2(d-1)\eta} x^*_j$. Substituting this upper bound on $M$ into $(\delta+\varepsilon-\widehat{\varepsilon})x^*_j < 2\eta(d-1)M$ and cancelling $x^*_j > 0$ gives
+\[
+\delta+\varepsilon - \widehat{\varepsilon} < \frac{2(d-1)\eta\,\widehat{\varepsilon}}{\widehat{\varepsilon} - 2(d-1)\eta}
+\iff \frac{2(d-1)\eta}{\widehat{\varepsilon}} > 1 - \frac{\widehat{\varepsilon}}{\delta+\varepsilon},
+\]
+contradicting \eqref{eq:zrow_cond}. Thus every nonzero column of $N$ has a nonzero row. Every non-isolated vertex of the non-edge digraph therefore has out-degree or in-degree at least~$1$, and every vertex with positive in-degree also has positive out-degree; hence the sum of out-degrees (which equals $L$) is at least the number of non-isolated vertices $h \ge 2$ (unless $N$ has a vertex with out-degree $\ge 1$ and in-degree $0$, which still contributes $\ge 1$ to $L$, so $L \ge h$).
+\end{proof}
+
+\subsection{Main Global Exclusion Theorems}
+
+If $\widetilde{A}_\sigma = \widehat{\varepsilon}(I_d + \widetilde{K})$ is positive-stable, then every eigenvalue $\mu_1,\dots,\mu_d$ of $\widetilde{A}_\sigma/\widehat{\varepsilon} = I_d + \widetilde{K}$ satisfies $\RePart(\mu_m) > 0$. By Geneson's elementary Hurwitz criterion \cite[Lemma~2.1]{Geneson2026}, the second elementary symmetric polynomial of the eigenvalues of $\widetilde{A}_\sigma / \widehat{\varepsilon}$ must be strictly positive:
+\begin{equation}\label{eq:c2_pos}
+c_2\!\left(\frac{\widetilde{A}_\sigma}{\widehat{\varepsilon}}\right) = \sum_{1 \le i < j \le d} \det\!\left(\frac{\widetilde{A}_\sigma}{\widehat{\varepsilon}}\right)_{\{i,j\}} > 0.
+\end{equation}
+Evaluating each $2\times 2$ principal minor via Lemma~\ref{lem:shift} yields our two global exclusion theorems.
+
+\begin{theorem}[Linear $O(n)$ Global Exclusion for Non-Isolated Supports]\label{thm:global_2a}
+Let $\sigma \subseteq [n]$ be a non-clique subset of size $d \ge 2$ whose non-edge digraph has no isolated vertices ($h = d$), and let $\eta \in [0, 1-\varepsilon)$ satisfy \eqref{eq:zrow_cond}. If $\widetilde{A}_\sigma$ supports a linearly stable fixed point of the perturbed CTLN $\widetilde{W} = W + \Delta W$, then
+\begin{equation}\label{eq:thm2a_main}
+\frac{(\delta+\varepsilon)(1-\varepsilon-\eta)}{\varepsilon+\eta} < \frac{(d-1)(2-\varepsilon-\eta)}{2},
+\end{equation}
+equivalently, in terms of the effective inhibition ratio $q_{\mathrm{eff}} := \frac{(\delta-\eta)(1-\varepsilon-\eta)}{\varepsilon+\eta}$,
+\begin{equation}\label{eq:thm2a_qeff}
+q_{\mathrm{eff}} < d - 2 - \frac{d-3}{2}(\varepsilon+\eta).
+\end{equation}
+In particular, at $\eta = 0$, \eqref{eq:thm2a_qeff} reduces verbatim to Geneson's linear sufficient bound $q < d - 2 - \frac{d-3}{2}\varepsilon$ \cite[Theorem~4.1]{Geneson2026}.
+\end{theorem}
+
+\begin{proof}
+For every pair $1 \le i < j \le d$, using $\widetilde{A}_\sigma/\widehat{\varepsilon} = I_d + \widehat{t} J_d + \frac{1}{\widehat{\varepsilon}}\widehat{E}$ with $\diag(\widehat{E})=0$ and $\widehat{E}_{ij}, \widehat{E}_{ji} \ge 0$:
+\begin{align*}
+\det\!\left(\frac{\widetilde{A}_\sigma}{\widehat{\varepsilon}}\right)_{\{i,j\}}
+&= (1+\widehat{t})^2 - \left(\widehat{t} + \frac{\widehat{E}_{ij}}{\widehat{\varepsilon}}\right)\left(\widehat{t} + \frac{\widehat{E}_{ji}}{\widehat{\varepsilon}}\right)\\
+&= 1 + 2\widehat{t} - \frac{\widehat{t}}{\widehat{\varepsilon}}(\widehat{E}_{ij} + \widehat{E}_{ji}) - \frac{\widehat{E}_{ij}\widehat{E}_{ji}}{\widehat{\varepsilon}^2}
+\le 1 + 2\widehat{t} - \frac{\widehat{t}}{\widehat{\varepsilon}}(\widehat{E}_{ij} + \widehat{E}_{ji}).
+\end{align*}
+Summing over all $\binom{d}{2}$ pairs $\{i,j\}$ and applying \eqref{eq:c2_pos}:
+\[
+0 < c_2\!\left(\frac{\widetilde{A}_\sigma}{\widehat{\varepsilon}}\right)
+\le \binom{d}{2}(1 + 2\widehat{t}) - \frac{\widehat{t}}{\widehat{\varepsilon}}\sum_{i \neq j} \widehat{E}_{ij}.
+\]
+By Lemma~\ref{lem:shift}, $\widehat{E}_{ij} \ge (\delta+\varepsilon)N_{ij}$ for all $i \neq j$, so $\sum_{i \neq j} \widehat{E}_{ij} \ge (\delta+\varepsilon)L$. By Lemma~\ref{lem:zero_row} (since $h = d$), $L \ge d$. Therefore
+\[
+\frac{\widehat{t}}{\widehat{\varepsilon}}(\delta+\varepsilon)\, d < \frac{d(d-1)}{2}(1 + 2\widehat{t}).
+\]
+Cancelling $d > 0$ and substituting $\widehat{t} = \frac{1-\widehat{\varepsilon}}{\widehat{\varepsilon}}$ and $1 + 2\widehat{t} = \frac{2-\widehat{\varepsilon}}{\widehat{\varepsilon}}$ gives
+\[
+\frac{(\delta+\varepsilon)(1-\widehat{\varepsilon})}{\widehat{\varepsilon}} < \frac{(d-1)(2-\widehat{\varepsilon})}{2},
+\]
+which is \eqref{eq:thm2a_main}. Writing $\delta+\varepsilon = (\delta-\eta) + \widehat{\varepsilon}$ gives
+\[
+q_{\mathrm{eff}} + (1-\widehat{\varepsilon}) < \frac{(d-1)(2-\widehat{\varepsilon})}{2}
+\implies q_{\mathrm{eff}} < d - 2 - \frac{d-3}{2}\widehat{\varepsilon},
+\]
+proving \eqref{eq:thm2a_qeff}.
+\end{proof}
+
+\begin{theorem}[Unconditional All-Subset Global Exclusion Bound]\label{thm:global_2b}
+Let $G$ be any $n$-neuron directed graph ($n \ge 2$) at legal parameters $(\varepsilon,\delta)$, and let $\eta \in [0, 1-\varepsilon)$ satisfy \eqref{eq:zrow_cond} at $d = n$. If
+\begin{equation}\label{eq:thm2b_main}
+\frac{(\delta+\varepsilon)(1-\varepsilon-\eta)}{\varepsilon+\eta} \ge \frac{n(n-1)}{4}(2-\varepsilon-\eta),
+\end{equation}
+then for every perturbation $\Delta W$ with $\Delta W_{ii}=0$ and $\|\Delta W\|_{\max} \le \eta$, \emph{no} non-clique subset $\sigma \subseteq [n]$ of any size $2 \le d \le n$ (regardless of isolated vertices $2 \le h \le d$) can support a linearly stable fixed point of $\widetilde{W} = W + \Delta W$.
+\end{theorem}
+
+\begin{proof}
+For any non-clique subset $\sigma$ of size $d \le n$, Lemma~\ref{lem:zero_row} (note that \eqref{eq:zrow_cond} at $d=n$ implies it for all $d \le n$) guarantees $L \ge h \ge 2$. Repeating the $c_2$-summation in the proof of Theorem~\ref{thm:global_2a} with $L \ge 2$ instead of $L \ge d$ yields
+\[
+2\,\frac{\widehat{t}}{\widehat{\varepsilon}}(\delta+\varepsilon) < \frac{d(d-1)}{2}(1+2\widehat{t}) \le \frac{n(n-1)}{2}(1+2\widehat{t}),
+\]
+which simplifies to $\frac{(\delta+\varepsilon)(1-\widehat{\varepsilon})}{\widehat{\varepsilon}} < \frac{n(n-1)}{4}(2-\widehat{\varepsilon})$, contradicting \eqref{eq:thm2b_main}.
+\end{proof}
+
+\begin{remark}
+Even at $\eta = 0$, Theorem~\ref{thm:global_2b} gives $q < \frac{n(n-1)}{2} - 1 + O(\varepsilon)$, which is a factor of $2$ tighter than the original quadratic bound $q > n^2 - n - 1$ of Curto, Geneson, and Morrison \cite{CurtoGenesonMorrison2024}, while holding uniformly across all bounded perturbations $\Delta W$ without requiring orthogonal decoupling of isolated vertices (which fails when $\Delta W \neq 0$ couples isolated vertices to the non-edge core).
+\end{remark}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.78\textwidth,
+    height=6.2cm,
+    title={\small Global $(q,\eta)$ Safety Phase Diagram and Optimal Operating Point ($n=10, k=3, r=3, \delta=0.50$)},
+    xlabel={\small Inhibition ratio $q = \delta(1-\varepsilon)/\varepsilon$},
+    ylabel={\small Perturbation radius $\eta$},
+    xmin=8, xmax=35, ymin=0, ymax=0.025,
+    grid=major, grid style={gray!20},
+    legend pos=north east,
+    legend style={font=\scriptsize, fill opacity=0.92},
+    tick label style={font=\scriptsize},
+    scaled y ticks=false,
+    yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=3},
+]
+\addplot[blue!80!black, very thick] table[x=q, y=eta_loc] {data/fig2_phase.dat};
+\addlegendentry{Local clique survival $\eta_{\mathrm{pos}} = \varepsilon/(2k{-}3)$}
+\addplot[red!80!black, very thick, dashed] table[x=q, y=eta_2a] {data/fig2_phase.dat};
+\addlegendentry{Global non-clique exclusion (Thm.~\ref{thm:global_2a})}
+\addplot[name path=safe, draw=none] table[x=q, y=eta_min] {data/fig2_phase.dat};
+\path[name path=base] (axis cs:8,0) -- (axis cs:35,0);
+\addplot[green!45!black, fill opacity=0.18] fill between[of=safe and base];
+\addplot[only marks, mark=*, mark size=2.8pt, green!55!black] coordinates {(11.0, 0.014493)};
+\node[anchor=south west, font=\scriptsize\bfseries, text=green!45!black] at (axis cs:11.4, 0.0152) {Sweet spot: $q_{\mathrm{opt}} \approx 11.0$, $\eta^* \approx 0.0145$};
+\node[font=\scriptsize\bfseries, text=green!40!black] at (axis cs:21.5, 0.0032) {Certified Global Safe Region};
+\end{axis}
+\end{tikzpicture}
+\caption{Fundamental $(q,\eta)$ trade-off between local target-free clique survival (Theorem~\ref{thm:local_clique}, decreasing in $q$) and global non-clique exclusion (Theorem~\ref{thm:global_2a}, increasing in $q$) for $n=10$, $k=3$, $r=3$, $\delta=0.50$. Their intersection defines the finite optimal operating point $q_{\mathrm{opt}} \approx 11.0$ maximizing hardware noise tolerance $\eta^* \approx 0.0145$.}
+\label{fig:global_tradeoff}
+\end{figure}
+
+\section{Dimension-Free Robustness of \texorpdfstring{$k$}{k}-Cycle and Bounded-In-Degree CPGs}\label{sec:cpg}
+
+Unlike memory networks, central pattern generators (CPGs) rely on directed cycles $C_k$ ($0 \to 1 \to \dots \to k-1 \to 0$) and low-in-degree motifs having \emph{zero} stable fixed points across all $2^k - 1$ nonempty subsets, forcing persistent oscillatory dynamics \cite{AlvarezMorrisonCurto2026}. Remarkably, the global perturbation radius excluding all $2^k - 1$ fixed points on $C_k$ is completely independent of $k$.
+
+\begin{theorem}[Global Dimension-Free CPG Robustness on Directed $k$-Cycles]\label{thm:cpg}
+Let $C_k$ be the directed $k$-cycle on $k \ge 3$ vertices at legal parameters $(\varepsilon,\delta)$. Define
+\begin{equation}\label{eq:eta_cpg}
+\eta_{\mathrm{CPG}}(\varepsilon,\delta) := \min\!\left(\varepsilon,\; \frac{\delta-\varepsilon}{2},\; 1-\varepsilon\right).
+\end{equation}
+Then:
+\begin{enumerate}
+\item[(a)] \textbf{Global exclusion across all $2^k - 1$ subsets:} For every non-uniform perturbation $\Delta W$ with $\Delta W_{ii}=0$ and $\|\Delta W\|_{\max} < \eta_{\mathrm{CPG}}(\varepsilon,\delta)$, \emph{no} nonempty subset $\tau \subseteq [k]$ supports a linearly stable fixed point of the perturbed CTLN $\widetilde{W} = W(C_k,\varepsilon,\delta) + \Delta W$.
+\item[(b)] \textbf{Exact sharpness at $C_3$:} For $C_3$, the uniform perturbation $\Delta W_{ij} = +\eta$ ($i \neq j$) undergoes a supercritical Hopf bifurcation at exact $\eta = \frac{\delta-\varepsilon}{2}$, creating a linearly stable full-support fixed point (oscillatory lockup) for every $\eta > \frac{\delta-\varepsilon}{2}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $\tau \subseteq [k]$ be any nonempty subset of size $d := |\tau| \in \{1,\dots,k\}$, and suppose $\eta < \eta_{\mathrm{CPG}}(\varepsilon,\delta)$.
+
+\medskip\noindent\textbf{Case $d = 1$: $\tau = \{j\}$.} The unique on-neuron fixed point is $x^*_j = 1$. Since $j$ has an outgoing edge $j \to i$ in $C_k$ (with $i = j+1 \bmod k \notin \tau$), the net input to off-neuron $i$ is
+\[
+h_i = 1 + \widetilde{W}_{ij} x^*_j = 1 + (-1 + \varepsilon + \Delta W_{ij}) = \varepsilon + \Delta W_{ij} \ge \varepsilon - \eta > 0,
+\]
+violating off-neuron negativity.
+
+\medskip\noindent\textbf{Case $d = 2$: $\tau = \{a,b\}$.} Since $k \ge 3$, $C_k$ contains no bidirectional edges, so at least one direction---say $b \not\to a$---is a non-edge, giving $(\widetilde{A}_\tau)_{ab} = 1 + \delta - \Delta W_{ab}$. If $\det(\widetilde{A}_\tau) \le 0$, then the product of the two eigenvalues of $\widetilde{A}_\tau$ is nonpositive, ruling out positive-stability. Conversely, if $\det(\widetilde{A}_\tau) > 0$, then solving $\widetilde{A}_\tau x^*_\tau = \1_2$ by Cramer's rule yields
+\[
+x^*_a = \frac{1 - (\widetilde{A}_\tau)_{ab}}{\det(\widetilde{A}_\tau)} = \frac{-\delta + \Delta W_{ab}}{\det(\widetilde{A}_\tau)} \le \frac{-(\delta - \eta)}{\det(\widetilde{A}_\tau)} < 0,
+\]
+since $\eta < \frac{\delta-\varepsilon}{2} < \delta$, violating on-neuron positivity. Thus no $2$-neuron subset supports a linearly stable fixed point.
+
+\medskip\noindent\textbf{Case $3 \le d \le k$.} Since $\eta < 1 - \varepsilon$, every entry of $\widetilde{A}_\tau$ is strictly positive: $(\widetilde{A}_\tau)_{ii} = 1 > 0$ and $(\widetilde{A}_\tau)_{ij} \ge 1 - \varepsilon - \eta > 0$ for $i \neq j$. By the Perron--Frobenius theorem, the spectral radius $\rho(\widetilde{A}_\tau)$ is a simple positive real eigenvalue of $\widetilde{A}_\tau$. Because $\tr(\widetilde{A}_\tau) = d$, the remaining $d-1$ eigenvalues satisfy
+\begin{equation}\label{eq:pf_trace}
+\sum_{m=2}^d \RePart\bigl(\lambda_m(\widetilde{A}_\tau)\bigr) = \tr(\widetilde{A}_\tau) - \rho(\widetilde{A}_\tau) = d - \rho(\widetilde{A}_\tau).
+\end{equation}
+Every vertex $i \in \tau$ has in-degree at most $1$ in $C_k$, hence at most $1$ incoming edge from $\tau$ and at least $d-2$ incoming non-edges from $\tau$. Therefore every row sum of $\widetilde{A}_\tau$ satisfies
+\[
+\sum_{j \in \tau} (\widetilde{A}_\tau)_{ij} \ge 1 + (1 - \varepsilon - \eta) + (d-2)(1 + \delta - \eta)
+= d + (d-2)\delta - \varepsilon - (d-1)\eta.
+\]
+By the Collatz--Wielandt theorem, $\rho(\widetilde{A}_\tau) \ge \min_{i \in \tau} \sum_{j \in \tau} (\widetilde{A}_\tau)_{ij} \ge d + (d-2)\delta - \varepsilon - (d-1)\eta$. Because $\frac{(d-2)\delta - \varepsilon}{d-1} = \delta - \frac{\delta+\varepsilon}{d-1}$ is strictly increasing in $d \ge 3$, its minimum over $d \ge 3$ is attained at $d=3$ and equals $\frac{\delta-\varepsilon}{2}$. Thus $\eta < \frac{\delta-\varepsilon}{2}$ implies $\rho(\widetilde{A}_\tau) > d$, so \eqref{eq:pf_trace} forces at least one eigenvalue of $\widetilde{A}_\tau$ to have strictly negative real part, ruling out positive-stability.
+
+\medskip\noindent\textbf{Part (b): Exactness at $C_3$.} For $C_3$ with uniform perturbation $\Delta W_{ij} = +\eta$ ($i \neq j$), $\widetilde{A}$ is circulant with first row $(1,\; 1+\delta-\eta,\; 1-\varepsilon-\eta)$. Its non-trivial eigenvalues are $1 + (1+\delta-\eta)\omega + (1-\varepsilon-\eta)\omega^2$ ($\omega = e^{2\pi i/3}$), whose common real part is
+\[
+\RePart(\lambda_{2,3}(\widetilde{A})) = 1 - \frac{1}{2}(2 + \delta - \varepsilon - 2\eta) = \eta - \frac{\delta-\varepsilon}{2}.
+\]
+Thus $\RePart(\lambda_{2,3}(-\widetilde{A})) = \frac{\delta-\varepsilon}{2} - \eta$ crosses zero from positive to negative at exact $\eta = \frac{\delta-\varepsilon}{2}$, while the symmetric full-support fixed point $x^*_i = \frac{1}{3 + \delta - \varepsilon - 2\eta} > 0$ remains strictly positive.
+\end{proof}
+
+The exact same Perron--Frobenius / Collatz--Wielandt proof generalizes immediately to arbitrary digraphs of bounded in-degree:
+
+\begin{corollary}[Low-In-Degree Digraph Exclusion]\label{cor:indeg}
+Let $G$ be any loopless directed graph with maximum in-degree $\Delta_{\mathrm{in}} \ge 1$. For every subset $\tau \subseteq [n]$ of size $d \ge \Delta_{\mathrm{in}} + 2$, if
+\[
+\|\Delta W\|_{\max} < \min\!\left(\frac{(d - 1 - \Delta_{\mathrm{in}})\delta - \Delta_{\mathrm{in}}\varepsilon}{d - 1},\; 1 - \varepsilon\right),
+\]
+then $\widetilde{A}_\tau$ is not positive-stable. In particular, all subsets of size $d \ge \Delta_{\mathrm{in}} + 2$ are simultaneously excluded whenever $\|\Delta W\|_{\max} < \min\!\left(\frac{\delta - \Delta_{\mathrm{in}}\varepsilon}{\Delta_{\mathrm{in}} + 1},\; 1 - \varepsilon\right)$.
+\end{corollary}
+
+\begin{corollary}[Optimal CPG Parameter Design Law]\label{cor:optimal_cpg}
+For fixed $\varepsilon \in (0, \tfrac{1}{2}]$, the dimension-free CPG robustness radius $\eta_{\mathrm{CPG}}(\varepsilon,\delta) = \min(\varepsilon, \frac{\delta-\varepsilon}{2}, 1-\varepsilon)$ is maximized by setting $\delta = 3\varepsilon$, which achieves $\eta_{\mathrm{CPG}}(\varepsilon, 3\varepsilon) = \varepsilon$---exactly \emph{double} the tolerance $\eta_{\mathrm{CPG}}(\varepsilon, 2\varepsilon) = \frac{\varepsilon}{2}$ of the standard literature default $\delta = 2\varepsilon$.
+\end{corollary}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    name=cpgleft,
+    width=0.46\textwidth,
+    height=5.2cm,
+    title={\footnotesize (a) Default $\delta{=}2\varepsilon{=}0.50$ ($\eta_{\mathrm{CPG}}{=}0.125$), $\eta{=}0.18$},
+    xlabel={\small Time $t$},
+    ylabel={\small Firing rate $x_i(t)$},
+    xmin=0, xmax=80, ymin=0, ymax=0.75,
+    grid=major, grid style={gray!20},
+    tick label style={font=\scriptsize},
+]
+\addplot[blue!80!black, thick] table[x=t, y=x1] {data/c3_default.dat};
+\addplot[red!80!black, thick] table[x=t, y=x2] {data/c3_default.dat};
+\addplot[green!55!black, thick] table[x=t, y=x3] {data/c3_default.dat};
+\end{axis}
+
+\begin{axis}[
+    at={(cpgleft.east)}, anchor=west, xshift=1.35cm,
+    width=0.46\textwidth,
+    height=5.2cm,
+    title={\footnotesize (b) Optimal $\delta{=}3\varepsilon{=}0.75$ ($\eta_{\mathrm{CPG}}{=}0.250$), $\eta{=}0.18$},
+    xlabel={\small Time $t$},
+    xmin=0, xmax=80, ymin=0, ymax=0.75,
+    grid=major, grid style={gray!20},
+    tick label style={font=\scriptsize},
+]
+\addplot[blue!80!black, thick] table[x=t, y=x1] {data/c3_optimal.dat};
+\addplot[red!80!black, thick] table[x=t, y=x2] {data/c3_optimal.dat};
+\addplot[green!55!black, thick] table[x=t, y=x3] {data/c3_optimal.dat};
+\end{axis}
+\end{tikzpicture}
+\caption{Direct ODE verification of Corollary~\ref{cor:optimal_cpg} on the $3$-cycle CPG $C_3$ under identical uniform weight perturbation $\Delta W_{ij} = +0.18$ ($\varepsilon = 0.25$). \textbf{(a)} At the literature default $\delta = 2\varepsilon = 0.50$, $\eta = 0.18 > \eta_{\mathrm{CPG}} = 0.125$ triggers Hopf lockup (tail amplitude $0.0155$ on $t \in [60,80]$). \textbf{(b)} At the optimal design $\delta = 3\varepsilon = 0.75$, $\eta = 0.18 < \eta_{\mathrm{CPG}} = 0.250$ preserves a full-amplitude limit cycle (tail amplitude $0.5779$).}
+\label{fig:cpg_ode}
+\end{figure}
+
+\section{Hardware Quantization Bounds and Parameter Trade-Offs}\label{sec:quantization}
+
+Substituting the uniform $b$-bit fixed-point quantization error $\eta(b,\delta) = \frac{1+\delta}{2^{b+1}}$ from \eqref{eq:quant_eta} into Theorems~\ref{thm:local_clique}--\ref{thm:cpg} yields direct hardware sizing rules for neuromorphic CTLN implementations.
+
+\begin{corollary}[Minimum Bit-Width for Target-Free Clique Memory Persistence]\label{cor:quant_clique}
+A uniform $b$-bit fixed-point implementation on $[-(1+\delta), 0]$ is guaranteed to preserve every target-free clique $\sigma$ of size $k \ge 2$ and margin $r \ge 1$ whenever
+\[
+b > b^*_{\mathrm{loc}}(k,r;\varepsilon,\delta) := \log_2\!\left(\frac{1+\delta}{2\,\eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma)}\right).
+\]
+In particular, when $r = k$, $b > \log_2\!\left(\frac{(2k-3)(1+\delta)}{2\varepsilon}\right)$; for $r=1$ at standard parameters $(\varepsilon=0.25,\delta=0.50)$, $k=3$ requires $b^* = 4.07$~bits (placing INT4 directly on the failure cliff) and $k=6$ requires $b^* = 5.45$~bits (Table~\ref{tab:thm1}).
+\end{corollary}
+
+\begin{corollary}[Global Safe Operating Point $q_{\mathrm{opt}}(n,k)$]\label{cor:quant_global}
+For a memory network on $n$ neurons storing target-free cliques of size $k$ at fixed $\delta$, the local survival radius $\eta_{\mathrm{loc}}^{\mathrm{exact}}$ is strictly decreasing in $q$ (since $\varepsilon = \frac{\delta}{q+\delta}$ shrinks), whereas the global non-clique exclusion radius from Theorem~\ref{thm:global_2a} (or Theorem~\ref{thm:global_2b}) is strictly increasing in $q$ once $q$ exceeds the unperturbed threshold. Consequently, the certified global robustness radius $\eta_{\mathrm{glob}}(q) := \min\bigl(\eta_{\mathrm{loc}}^{\mathrm{exact}}(q),\, \eta_{\mathrm{excl}}(q)\bigr)$ attains a unique finite maximum at an optimal operating point $q_{\mathrm{opt}}(n,k)$ (e.g., $q_{\mathrm{opt}} \approx 11.0$, $\eta^* \approx 0.0145$, $b^* \approx 5.70$~bits for $n=10, k=3, r=3, \delta=0.50$; Figure~\ref{fig:global_tradeoff}).
+\end{corollary}
+
+\begin{corollary}[One-Bit Hardware Savings for Optimal CPGs]\label{cor:quant_cpg}
+For a $k$-cycle CPG ($k \ge 3$) at fixed $\varepsilon \in (0,\tfrac{1}{2}]$, uniform $b$-bit quantization guarantees global absence of stable fixed points whenever
+\[
+b > \log_2\!\left(\frac{1+\delta}{2\,\eta_{\mathrm{CPG}}(\varepsilon,\delta)}\right).
+\]
+At $\varepsilon = 0.25$, shifting from the default $\delta = 2\varepsilon = 0.50$ ($\eta_{\mathrm{CPG}} = 0.125$, $b^* = 2.58$~bits) to the optimal design $\delta = 3\varepsilon = 0.75$ ($\eta_{\mathrm{CPG}} = 0.250$, $b^* = 1.81$~bits) reduces the required synaptic bit-width by $0.78$~bits (approaching $1$~full bit in the small-$\varepsilon$ limit, where $(1+3\varepsilon)/(1+2\varepsilon) \to 1$ while $\eta_{\mathrm{CPG}}$ doubles), enabling certified $2$-bit or $3$-bit CPG hardware independent of cycle length $k$.
+\end{corollary}
+
+\subsection{Quadruped Gait CPG Benchmark: Low-Bit Quantization and RRAM Variability}\label{sec:quadruped_bench}
+
+To evaluate how our worst-case bounds translate to realistic neuromorphic hardware and biomimetic locomotion controllers, we benchmark two canonical quadruped gait motifs from Alvarez, Morrison, and Curto \cite{AlvarezMorrisonCurto2026} at $\varepsilon = 0.25$:
+\begin{enumerate}
+\item \textbf{Quadruped Walk CPG ($C_4$, $n=4$):} the directed $4$-cycle $1 \to 2 \to 3 \to 4 \to 1$ driving the four limbs in sequence, directly governed by Theorem~\ref{thm:cpg};
+\item \textbf{Quadruped Bound/Trot Cyclic-Union CPG ($n=6$):} the $4$-stage cyclic union $\{1,2\} \to \{3\} \to \{4,5\} \to \{6\} \to \{1,2\}$ pairing two synchronous $2$-clique limb pairs with two phase-transition interneurons.
+\end{enumerate}
+
+Under uniform $b$-bit fixed-point quantization on $[-(1+\delta), 0]$, both motifs maintain sustained gait oscillations down to $2$~bits (Table~\ref{tab:quant_gait}). Notably, at the optimal design $\delta = 3\varepsilon = 0.75$, the synaptic levels $-1+\varepsilon = -0.75$ and $-1-\delta = -1.75$ fall \emph{exactly} on the $3$-bit quantization grid ($7$ steps of $0.25$), yielding zero quantization error ($\max|\Delta W_{ij}| = 0$), while at $2$~bits the optimal design boosts Walk $C_4$ tail oscillation amplitude by $42\%$ ($0.6409$ vs.\ $0.4518$).
+
+\begin{table}[t]
+\centering
+\caption{Uniform $b$-bit quantization benchmark on Quadruped Walk ($C_4$, $n=4$) and Bound/Trot Cyclic-Union ($n=6$) CPGs at $\varepsilon = 0.25$ (tail oscillation amplitude measured on $t \in [65, 90]$ via RK4).}
+\label{tab:quant_gait}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Bit-width & Parameter law & Max $|\Delta W_{ij}|$ & Walk $C_4$ amp & Bound ($n{=}6$) amp & Status \\
+\midrule
+2-bit & Default $\delta{=}2\varepsilon{=}0.50$ & 0.2500 & 0.4518 & 0.4535 & Survives \\
+2-bit & Optimal $\delta{=}3\varepsilon{=}0.75$ & 0.1667 & 0.6409 & 0.4488 & Survives \\
+3-bit & Default $\delta{=}2\varepsilon{=}0.50$ & 0.1071 & 0.7084 & 0.4387 & Survives \\
+3-bit & Optimal $\delta{=}3\varepsilon{=}0.75$ & \textbf{0.0000} & 0.6700 & 0.4439 & Exact grid \\
+4-bit & Optimal $\delta{=}3\varepsilon{=}0.75$ & 0.0500 & 0.6600 & 0.4446 & Survives \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To model analog memristive (RRAM) crossbar conductance mismatch, we further inject i.i.d.\ Gaussian synaptic noise $\Delta W_{ij} \sim \mathcal{N}(0,\sigma^2)$ ($i \neq j$, $40$ Monte Carlo trials per noise level $\sigma \in [0.04, 0.32]$, random initial states) and record the \emph{gait survival rate} (fraction of trials maintaining minimum neuron tail amplitude $> 0.05$ on $t \in [50, 75]$). As shown in Figure~\ref{fig:quadruped_rram}, the optimal $\delta = 3\varepsilon$ law preserves $100\%$ survival on both Walk and Bound up to $\sigma = 0.08$, and delivers substantial mid-noise gains---boosting Walk $C_4$ survival from $67.5\%$ to $85.0\%$ at $\sigma = 0.16$ ($+17.5$ percentage points) and Bound ($n=6$) survival from $60.0\%$ to $70.0\%$ at $\sigma = 0.20$ ($+10.0$ percentage points). At very high unbiased noise ($\sigma \ge 0.24 \approx \varepsilon$), both curves roll off together because individual directed links begin to break via the $d=1$ threshold $\Delta W_{i+1,i} < -\varepsilon$, directly illustrating the boundary between Theorem~\ref{thm:cpg}'s $d=1$ and $d \ge 3$ failure regimes.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    name=rramleft,
+    width=0.47\textwidth,
+    height=5.2cm,
+    title={\small (a) Quadruped Walk CPG ($C_4$, $n=4$)},
+    xlabel={\small RRAM Gaussian weight std $\sigma$},
+    ylabel={\small Gait survival rate (\%)},
+    xmin=0.04, xmax=0.32, ymin=0, ymax=105,
+    scaled x ticks=false,
+    xtick={0.04,0.08,0.12,0.16,0.20,0.24,0.28,0.32},
+    xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+    grid=major, grid style={gray!20},
+    legend pos=south west,
+    legend style={font=\scriptsize, fill opacity=0.92},
+    tick label style={font=\scriptsize},
+]
+\addplot[green!55!black, very thick, mark=*, mark size=1.6pt] table[x=sigma, y=walk_opt] {data/quadruped_rram.dat};
+\addlegendentry{Optimal $\delta{=}3\varepsilon{=}0.75$}
+\addplot[red!80!black, thick, dashed, mark=square*, mark size=1.5pt] table[x=sigma, y=walk_def] {data/quadruped_rram.dat};
+\addlegendentry{Default $\delta{=}2\varepsilon{=}0.50$}
+\end{axis}
+
+\begin{axis}[
+    at={(rramleft.east)}, anchor=west, xshift=1.25cm,
+    width=0.47\textwidth,
+    height=5.2cm,
+    title={\small (b) Quadruped Bound/Trot CPG ($n=6$)},
+    xlabel={\small RRAM Gaussian weight std $\sigma$},
+    xmin=0.04, xmax=0.32, ymin=0, ymax=105,
+    scaled x ticks=false,
+    xtick={0.04,0.08,0.12,0.16,0.20,0.24,0.28,0.32},
+    xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+    grid=major, grid style={gray!20},
+    legend pos=south west,
+    legend style={font=\scriptsize, fill opacity=0.92},
+    tick label style={font=\scriptsize},
+]
+\addplot[green!55!black, very thick, mark=*, mark size=1.6pt] table[x=sigma, y=bound_opt] {data/quadruped_rram.dat};
+\addlegendentry{Optimal $\delta{=}3\varepsilon{=}0.75$}
+\addplot[red!80!black, thick, dashed, mark=square*, mark size=1.5pt] table[x=sigma, y=bound_def] {data/quadruped_rram.dat};
+\addlegendentry{Default $\delta{=}2\varepsilon{=}0.50$}
+\end{axis}
+\end{tikzpicture}
+\caption{Monte Carlo gait survival rate ($40$ trials per point, $\varepsilon = 0.25$) under i.i.d.\ Gaussian RRAM conductance variability $\Delta W_{ij} \sim \mathcal{N}(0,\sigma^2)$ for two quadruped CPG motifs from \cite{AlvarezMorrisonCurto2026}. The Corollary~\ref{cor:optimal_cpg} optimal law $\delta = 3\varepsilon$ outperforms the default $\delta = 2\varepsilon$ across the critical mid-noise regime ($\sigma \in [0.16, 0.20]$), reaching $+17.5\%$ higher survival on Walk $C_4$ at $\sigma=0.16$ and $+10.0\%$ on Bound ($n=6$) at $\sigma=0.20$.}
+\label{fig:quadruped_rram}
+\end{figure}
+
+\section{Companion Lean~4.33.1 Formalization}\label{sec:lean4}
+
+\begingroup
+\emergencystretch=2em
+Following the formalization methodology established in our companion papers \cite{Liu2026v13,Liu2026paper3}, all core algebraic, spectral, and exactness results of Theorems~\ref{thm:local_clique}--\ref{thm:cpg} and Corollaries~\ref{cor:indeg}--\ref{cor:optimal_cpg} have been machine-checked in Lean~4.33.1 (\lcode{leanprover/lean4:v4.33.1}) against Mathlib~\lcode{v4.33.1} (commit \lcode{0df444a360eaa60ab8c11dca51a86af692955474}, pinned via \lcode{lean-toolchain}, \lcode{lakefile.toml}, and \lcode{lake-\allowbreak manifest.json}). The complete development spans 5 Lean files totaling 3,345 lines (Table~\ref{tab:lean4}).
+
+\medskip\noindent\textbf{Verification and Axiom Audit.}
+A clean build from scratch (\lcode{lake build --no-ansi}, 3,395 jobs) completes with 0 errors and 0 warnings. A static scan across all 5 source files confirms 0 occurrences of \lcode{sorry}, \lcode{admit}, \lcode{axiom}, \lcode{unsafe}, or \lcode{implemented\ub by}. Auditing with \lcode{\#print axioms} verifies that all 7 top-level acceptance theorems (\lcode{clique\ub hurwitz\ub bound}, \lcode{clique\ub positivity\ub bound}, \lcode{clique\ub off\ub neuron\ub negativity}, \lcode{global\ub linear\ub bound\ub 2A}, \lcode{global\ub unconditional\ub bound\ub 2B}, \lcode{cycle\ub cpg\ub global\ub exclusion}, and \lcode{optimal\ub cpg\ub design\ub law}) as well as all 11 core supporting theorems and lemmas (\lcode{clique\ub two\ub phase\ub hierarchy}, \lcode{clique\ub exactness\ub witnesses}, \lcode{nonneg\ub shift\ub decomp}, \lcode{perturbed\ub zero\ub row\ub exclusion}, \lcode{c2\ub pos\ub of\ub posStable}, \lcode{cpg\ub exclude\ub size\ub one}, \lcode{cpg\ub exclude\ub size\ub two}, \lcode{collatz\ub wielandt\ub lower\ub bound}, \lcode{not\ub posStable\ub of\ub pos\ub rowSum\ub gt\ub trace}, \lcode{low\ub indegree\ub exclusion}, and \lcode{c3\ub hopf\ub exactness}) depend exclusively on the three standard Lean axioms \lcode{[propext, Classical.\allowbreak choice, Quot.\allowbreak sound]}.
+
+\medskip\noindent\textbf{Notable Formalization Techniques.}
+Three implementation choices keep the proofs fully self-contained without heavy external spectral libraries:
+\begin{enumerate}
+\item \emph{Positive-stability algebra} (\lcode{Basic.lean}): Characteristic-polynomial coefficient sign alternation is proved by strong induction on real linear and quadratic factorizations (\lcode{alternatingPos\ub of\ub all\ub roots\ub re\ub pos}, \lcode{PosStable.\allowbreak charpoly\ub coeff\ub sign\ub pos}, \lcode{PosStable.\allowbreak det\ub pos}, \lcode{PosStable.\allowbreak isUnit\ub det}), avoiding complex contour integration.
+\item \emph{Elementary clique and $c_2$ proofs} (\lcode{CliqueRobustness.lean}, \lcode{GlobalPerturbedTFC.lean}): Hurwitz stability (\lcode{clique\ub hurwitz\ub bound}) uses symmetric-part quadratic forms and AM--GM; on-neuron positivity (\lcode{clique\ub positivity\ub bound}) uses 1D continuous homotopy and max/min row subtraction at the first zero crossing; exactness (\lcode{clique\ub exactness\ub witnesses}) constructs the explicit adversarial matrices \lcode{posAdvPerturb} and \lcode{offAdvPerturb}; and Geneson's $c_2 > 0$ lemma (\lcode{c2\ub pos\ub of\ub posStable}) connects directly to Mathlib's \lcode{Matrix.\allowbreak charpoly\ub coeff\ub eq\ub sum\ub minors}.
+\item \emph{Self-contained Wielandt~(1950) simplex proof} (\lcode{CycleCPGRobustness.lean}): For $d \ge 3$, our lemmas \lcode{collatz\ub wielandt\ub lower\ub bound} and \lcode{not\ub posStable\ub of\ub pos\ub rowSum\ub gt\ub trace} implement Wielandt's compact-simplex variational argument directly in Lean~4 without invoking Brouwer's fixed-point theorem, yielding a short, elementary, self-contained path to \lcode{cycle\ub cpg\ub global\ub exclusion} and \lcode{low\ub indegree\ub exclusion}.
+\end{enumerate}
+\endgroup
+
+\begin{table}[t]
+\centering
+\caption{Verified Lean~4.33.1 + Mathlib~\texttt{v4.33.1} formalization modules for Paper~4 (clean \texttt{lake build --no-ansi}: 3,395 jobs, 0 errors, 0 warnings, 0~\texttt{sorry}; all theorems audited to standard axioms \texttt{[propext, Classical.choice, Quot.sound]}). All submodules reside under \texttt{PerturbedCTLN/}.}
+\label{tab:lean4}
+\footnotesize
+\begin{tabular}{@{}lr>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule
+Module & Lines & Key Verified Theorems & Proof Mechanism \\
+\midrule
+\texttt{PerturbedCTLN.lean} & 4 & Root module entry point & Re-exports all 4 core submodules \\
+\texttt{Basic.lean} & 475 & \texttt{LegalParams}, \texttt{ValidPerturb}, \texttt{PosStable}, \texttt{PosStable.\allowbreak det\ub pos}, \texttt{PosStable.\allowbreak charpoly\ub coeff\ub sign\ub pos} & Real linear/quadratic factorization strong induction for characteristic-polynomial sign alternation \\
+\texttt{CliqueRobustness.lean} & 1,152 & \texttt{clique\ub hurwitz\ub bound}, \texttt{clique\ub positivity\ub bound}, \texttt{clique\ub off\ub neuron\ub negativity}, \texttt{clique\ub two\ub phase\ub hierarchy}, \texttt{clique\ub exactness\ub witnesses} (Thm.~\ref{thm:local_clique}) & Symmetric-part quadratic form + AM--GM; 1D homotopy + max/min row subtraction; 2-block averages; explicit \texttt{posAdvPerturb}/\texttt{offAdvPerturb} \\
+\texttt{GlobalPerturbedTFC.lean} & 714 & \texttt{nonneg\ub shift\ub decomp}, \texttt{perturbed\ub zero\ub row\ub exclusion}, \texttt{c2\ub pos\ub of\ub posStable}, \texttt{global\ub linear\ub bound\ub 2A}, \texttt{global\ub unconditional\ub bound\ub 2B} (Thms.~\ref{thm:global_2a}--\ref{thm:global_2b}) & Entrywise nonnegative shift decomposition; Mathlib \texttt{Matrix.\allowbreak charpoly\ub coeff\ub eq\ub sum\ub minors} for $c_2 > 0$; original \& $q_{\mathrm{eff}}$ forms \\
+\texttt{CycleCPGRobustness.lean} & 1,000 & \texttt{cpg\ub exclude\ub size\ub one/two}, \texttt{collatz\ub wielandt\ub lower\ub bound}, \texttt{low\ub indegree\ub exclusion}, \texttt{cycle\ub cpg\ub global\ub exclusion}, \texttt{c3\ub hopf\ub exactness}, \texttt{optimal\ub cpg\ub design\ub law} (Thm.~\ref{thm:cpg}, Cors.~\ref{cor:indeg}--\ref{cor:optimal_cpg}) & $d{=}1$ input bound, $d{=}2$ Cramer sign; self-contained Wielandt~(1950) compact-simplex proof ($d \ge 3$, no Brouwer); $C_3$ Hopf threshold $\mu.\mathrm{re} = \eta - (\delta-\varepsilon)/2$ \\
+\midrule
+\textbf{Total} & \textbf{3,345} & \textbf{7 top-level + 11 core lemmas} & \textbf{0~\texttt{sorry}, 0 warnings, standard axioms only} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion and Open Problems}
+
+We have established explicit, closed-form robust stability radii for perturbed CTLNs across local memory persistence, global spurious-memory exclusion, and dimension-free CPG oscillation. Several natural problems remain open:
+\begin{enumerate}
+\item \textbf{Tightening the global all-subset bound:} Theorem~\ref{thm:global_2a} achieves the sharp linear $O(n)$ scaling for non-isolated supports ($h=d$), whereas Theorem~\ref{thm:global_2b} is quadratic in $n$ when isolated vertices ($h < d$) are coupled to the non-edge core by $\Delta W$. Determining whether a perturbed Schur-complement decoupling can reduce Theorem~\ref{thm:global_2b} to $O(n)$ under $\eta = O(\varepsilon/n)$ is an appealing open problem.
+\item \textbf{Stochastic and structured weight errors:} Our radii hold under worst-case $\ell_\infty$ adversarial perturbations $|\Delta W_{ij}| \le \eta$. For i.i.d.\ sub-Gaussian hardware mismatch $\Delta W_{ij} \sim \mathcal{N}(0,\sigma^2)$, concentration of row sums should improve the $O(1/k)$ clique scaling to $O(1/\sqrt{k \log k})$.
+\item \textbf{Limit-cycle period and phase robustness:} Theorem~\ref{thm:cpg} guarantees global absence of stable fixed points on $C_k$, which rules out fixed-point lockup; proving quantitative bounds on limit-cycle frequency drift and phase-locking stability under $\Delta W$ remains open.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{AlvarezMorrisonCurto2026}
+J.~Alvarez, K.~Morrison, and C.~Curto,
+\emph{Encoding quadruped locomotion and counters in combinatorial threshold-linear networks},
+Neural Computation \textbf{38} (2026), no.~3, 257--291.
+
+\bibitem{CurtoGenesonsurvey}
+C.~Curto and K.~Morrison,
+\emph{Graph rules for recurrent neural network dynamics},
+Notices of the American Mathematical Society \textbf{70} (2023), no.~4, 536--551.
+
+\bibitem{CurtoGenesonMorrison2024}
+C.~Curto, J.~Geneson, and K.~Morrison,
+\emph{Stability of fixed points in combinatorial threshold-linear networks},
+Advances in Applied Mathematics \textbf{154} (2024), 102652.
+
+\bibitem{Geneson2025}
+J.~Geneson,
+\emph{Fixed point supports of threshold-linear networks},
+arXiv:2511.05517 (2025).
+
+\bibitem{Geneson2026}
+J.~Geneson,
+\emph{A six-neuron counterexample to the target-free clique conjecture},
+arXiv:2607.21396 (2026).
+
+\bibitem{He2026}
+Z.~He,
+\emph{A logarithmic lower bound on parameter thresholds for non-clique stable fixed points in CTLNs},
+Zenodo, doi:10.5281/zenodo.24798616 (2026).
+
+\bibitem{Liu2026v13}
+W.~Liu,
+\emph{Unbounded parameter thresholds for non-clique stable fixed points in combinatorial threshold-linear networks},
+arXiv:2612.00072 (2026).
+
+\bibitem{Liu2026paper3}
+W.~Liu,
+\emph{Super-logarithmic parameter thresholds for non-clique stable fixed points in combinatorial threshold-linear networks},
+Preprint v1.3, Zenodo doi:10.5281/zenodo.25080817 (2026).
+
+\bibitem{MorrisonDegeratuItskovCurto2024}
+K.~Morrison, A.~Degeratu, V.~Itskov, and C.~Curto,
+\emph{Diversity of emergent dynamics in competitive threshold-linear networks},
+SIAM Journal on Applied Dynamical Systems \textbf{23} (2024), no.~1, 855--884.
+
+\bibitem{ParmeleeAlvarezCurtoMorrison2022}
+C.~Parmelee, J.~Alvarez, C.~Curto, and K.~Morrison,
+\emph{Sequential attractors in combinatorial threshold-linear networks},
+SIAM Journal on Applied Dynamical Systems \textbf{21} (2022), no.~2, 1597--1630.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,27 @@
+# Lean 4 / Lake build artifacts
+/.lake/
+/build/
+
+# LaTeX build intermediates
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+*.bbl
+*.blg
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# OS metadata
+.DS_Store
+
+# Local drafts, internal handoff notes, and arXiv packaging archives
+Paper4_Perturbed_CTLN_v0.1.tex
+Lean4_Handoff_Spec.md
+*_arxiv.tar.gz

@@ -1,0 +1,21 @@
+{
+  "title": "Global Robust Stability Radii and Quantization Bounds for Perturbed Combinatorial Threshold-Linear Networks (Lean 4 Formalization & Manuscript)",
+  "description": "Companion Lean 4.33.1 + Mathlib v4.33.1 formalization (5 files, 3,345 lines, 0 sorry, 0 warnings, standard axioms only), pure-Python numerical corroboration and quadruped RRAM/quantization benchmark scripts, pgfplots datasets, and LaTeX manuscript (v1.0) for 'Global Robust Stability Radii and Quantization Bounds for Perturbed Combinatorial Threshold-Linear Networks'.",
+  "creators": [
+    {
+      "name": "Liu, Weida",
+      "affiliation": "Guangzhou, China"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "Combinatorial Threshold-Linear Networks",
+    "CTLN",
+    "Robust Stability",
+    "Central Pattern Generators",
+    "Hardware Quantization",
+    "Lean 4",
+    "Mathlib",
+    "Formal Verification"
+  ]
+}
