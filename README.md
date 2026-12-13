@@ -1,6 +1,6 @@
 # Perturbed CTLN: Global Robust Stability Radii & Quantization Bounds
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25090479.svg)](https://doi.org/10.5281/zenodo.25090479)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25159806.svg)](https://doi.org/10.5281/zenodo.25159806)
 
 Companion Lean 4 (`v4.33.1` + Mathlib `v4.33.1`) formalization, numerical corroboration scripts, benchmark data, and LaTeX manuscript for:
 
@@ -9,7 +9,7 @@ Companion Lean 4 (`v4.33.1` + Mathlib `v4.33.1`) formalization, numerical corrob
 - **Manuscript (LaTeX source, current)**: [`Paper4_Perturbed_CTLN_v1.1.tex`](Paper4_Perturbed_CTLN_v1.1.tex)
 - **Manuscript (compiled PDF, current)**: [`Paper4_Perturbed_CTLN_v1.1.pdf`](Paper4_Perturbed_CTLN_v1.1.pdf) (18 pages; previous archive: [`v1.0.tex`](Paper4_Perturbed_CTLN_v1.0.tex) / [`v1.0.pdf`](Paper4_Perturbed_CTLN_v1.0.pdf))
 - **GitHub Repository**: [`https://github.com/liuweid95-hash/ctln-perturbed-robustness`](https://github.com/liuweid95-hash/ctln-perturbed-robustness) (Latest Release [`v1.1.0`](https://github.com/liuweid95-hash/ctln-perturbed-robustness/releases/tag/v1.1.0))
-- **Zenodo Archive**: Concept DOI (all versions) [`10.5281/zenodo.25090478`](https://doi.org/10.5281/zenodo.25090478) | `v1.0.0` Version DOI [`10.5281/zenodo.25090479`](https://doi.org/10.5281/zenodo.25090479)
+- **Zenodo Archive**: Version DOI (`v1.1.0`) [`10.5281/zenodo.25159806`](https://doi.org/10.5281/zenodo.25159806) | Concept DOI (all versions) [`10.5281/zenodo.25090478`](https://doi.org/10.5281/zenodo.25090478) | `v1.0.0` DOI [`10.5281/zenodo.25090479`](https://doi.org/10.5281/zenodo.25090479)
 
 ---
 
