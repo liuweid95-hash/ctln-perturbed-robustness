@@ -19,9 +19,9 @@ This module formalizes Section 4 of Paper 4:
 5. `cycle_cpg_global_exclusion` (**Theorem 4.1(a) / Theorem 3(a)**): Dimension-free exclusion of
    all `2^k - 1` nonempty subsets of the directed `k`-cycle `C_k` (`k ≥ 3`) for
    `η < η_CPG(ε, δ) = min(ε, (δ - ε)/2, 1 - ε)`.
-6. `c3_hopf_exactness` (**Theorem 4.1(b) / Theorem 3(b)**): Exact supercritical Hopf threshold
+6. `c3_hopf_exactness` (**Theorem 4.1(b) / Theorem 3(b)**): Exact spectral-crossing threshold
    at `C_3` under uniform perturbation `ΔW_{ij} = +η`, with non-trivial eigenvalue real part
-   `η - (δ - ε)/2` and positive-stable full-support lockup for `η > (δ - ε)/2`.
+   `η - (δ - ε)/2` and positive-stable full-support fixed point for `(δ - ε)/2 < η < (3 + δ - ε)/2`.
 7. `optimal_cpg_design_law` (**Corollary 4.3**): For fixed `ε ∈ (0, 1/2]`, `δ = 3ε` maximizes
    `η_CPG(ε, δ)` at `ε`, doubling the tolerance `ε/2` of the default `δ = 2ε`.
 -/
@@ -744,7 +744,7 @@ theorem cycle_cpg_global_exclusion {k : ℕ} (hk : 3 ≤ k) (p : LegalParams)
         linarith
       exact low_indegree_exclusion (le_refl 1) hd3 p Nτ ΔWτ η hNτ_valid hindeg1 hΔτ hη_lt_1e hη_d hPos
 
-/-! ### Theorem 4.1(b): Exact Hopf Bifurcation Critical Point at `C_3` -/
+/-! ### Theorem 4.1(b): Exact Spectral-Crossing Threshold at `C_3` -/
 
 /-- Uniform off-diagonal perturbation `ΔW_{ij} = +η` (`i ≠ j`), `0` on the diagonal. -/
 def unifPerturb (k : ℕ) (η : ℝ) : Matrix (Fin k) (Fin k) ℝ :=
@@ -771,15 +771,16 @@ private lemma omega3_cube : omega3 ^ 3 = 1 := by
   · simp only [Complex.mul_im, Complex.one_im, omega3]
     ring
 
-/-- **Theorem 4.1(b) (Exact Sharpness / Hopf Critical Point at `C_3`):**
+/-- **Theorem 4.1(b) (Exact Sharpness / Spectral-Crossing Threshold at `C_3`):**
 For `C_3` with uniform perturbation `ΔW_{ij} = +η` (`i ≠ j`):
 1. The non-trivial eigenvalue `μ = 1 + (1 + δ - η) ω + (1 - ε - η) ω²` with eigenvector
    `v = (1, ω, ω²)` has exact real part `μ.re = η - (δ - ε)/2`, crossing zero at exact
    `η = (δ - ε)/2`.
 2. For every `η < (3 + δ - ε)/2`, the symmetric fixed point `x^*_i = 1 / (3 + δ - ε - 2η) > 0`
-   solves `Ã x^* = 1`.
+   solves `Ã x^* = 1` (at the upper endpoint `η = (3 + δ - ε)/2`, the row sum vanishes and
+   `Ã x = 1` has no solution).
 3. For every `η` with `(δ - ε)/2 < η < (3 + δ - ε)/2`, `Ã` is `PosStable`, demonstrating
-   exact supercritical Hopf lockup immediately above `η = (δ - ε)/2`. -/
+   the emergence of a linearly stable full-support fixed point immediately above `η = (δ - ε)/2`. -/
 theorem c3_hopf_exactness (p : LegalParams) (η : ℝ) :
     let A := perturbedA p (cycleNonEdge 3) (unifPerturb 3 η)
     let μ : ℂ := 1 + ((1 + p.δ - η : ℝ) : ℂ) * omega3 + ((1 - p.ε - η : ℝ) : ℂ) * omega3 ^ 2
